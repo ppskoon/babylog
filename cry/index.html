@@ -102,7 +102,8 @@ const S = Object.fromEntries(STEPS.map(s=>[s.id,s]));
 const SUCCESS = ['calmed','asleep','eating'];
 const OUT_LABEL = {calmed:'Calmed down',asleep:'Fell asleep',eating:'Eating calmly',stopped:'Stopped by itself'};
 const MIN_EPISODES = 5;      // learning kicks in after this many finished cries
-const GRACE = 10;            // seconds after time-up before auto-advancing
+const GRACE = 10;
+const AWAY_MS = 5*60000;    // away longer than this → ask “Still crying?” instead of fast-forwarding            // seconds after time-up before auto-advancing
 const FED_RECENT_MIN = 60;
 
 /* ===================== Storage (separate tables: episodes + attempts) ===================== */
@@ -129,7 +130,7 @@ function lastFeedTime(){
 function isNight(t){const h=new Date(t).getHours();return h>=22||h<7}
 function finishedEpisodes(){return E().filter(e=>e.end && e.outcome!=='abandoned')}
 function stepStats(id, ctx){
- let rows = A().filter(a=>a.step===id && a.result && a.result!=='cancelled');
+ let rows = A().filter(a=>a.step===id && a.result && a.result!=='cancelled' && a.result!=='paused');
  if(ctx){ // use context-specific data only when there is enough of it
   const c = rows.filter(a=>a.fedRecent===ctx.fedRecent && a.night===ctx.night);
   if(c.length>=4) rows=c;
@@ -278,9 +279,13 @@ function stillCard(){
    <button class="noise" onclick="redFlags()">⚠ When to call a doctor</button>
   </div></div>`;
 }
+let awayOpen=false, seenSaved=0;
 function tick(){
  if(!active) return;
  const ep=curEp(); const t=now();
+ if(!active.seen) active.seen=t;
+ if(t-active.seen>AWAY_MS){ if(!awayOpen) askStill(); return; }   // frozen until answered
+ active.seen=t; if(t-seenSaved>5000){seenSaved=t; store.set(K.act,active);}
  const tot=$('tot'); if(tot) tot.textContent=fmt((t-ep.start)/1000);
  const p=active.plan[active.idx]; if(!p) return;
  const el=(t-active.stepStart)/1000, left=p.sec-el;
@@ -295,14 +300,43 @@ function tick(){
 }
 setInterval(tick,250);
 
+function askStill(){
+ awayOpen=true; const mins=Math.round((now()-active.seen)/60000);
+ openSheet(`<h2>Still crying?</h2>
+  <p class="mut">The app was closed for ${mins} min. Steps weren’t counted while it was closed.</p>
+  <div class="row">
+   <button class="go" style="background:var(--acc);color:#111;border:0" onclick="away('continue')">Yes — continue this step</button>
+   <button onclick="away('calmed')">She calmed down meanwhile</button>
+   <button onclick="away('asleep')">She fell asleep meanwhile</button>
+   <button onclick="away('eating')">She’s been eating</button>
+   <button onclick="away('new')">This is a new cry</button>
+  </div>`);
+ $('sheet').onclick=null;   // must answer
+}
+function away(kind){
+ const ep=curEp(), seen=active.seen, onStep=active.idx<active.plan.length;
+ if(onStep){ // log the part of the step that really happened, without success or failure
+  const p=active.plan[active.idx];
+  const a={id:uid(),episode:ep.id,round:active.round,position:active.idx+1,step:p.id,plannedSec:p.sec,start:active.stepStart,end:seen,
+   dur:Math.max(0,Math.round((seen-active.stepStart)/1000)),result:'paused',fedRecent:ep.fedRecent,night:ep.night};
+  touch(a); attempts.push(a);
+ }
+ awayOpen=false; $('sheet').onclick=function(e){if(e.target===this)closeSheet()}; closeSheet();
+ if(kind==='continue'){ active.stepStart=now(); active.seen=now(); active.alerted=false; saveAll(); wake(); render(); return; }
+ // ended while the app was closed: end time = last time the app was open; no step gets the credit
+ ep.end=seen; ep.durSec=Math.round((seen-ep.start)/1000); ep.successStep=null;
+ ep.outcome = kind==='new' ? 'abandoned' : kind; ep.endedWhileAway=true; touch(ep);
+ active=null; saveAll(); stopNoise(); unwake();
+ if(kind==='new') startEpisode(); else renderDone(ep);
+}
 function renderDone(ep){
  const s = ep.successStep? S[ep.successStep].name : null;
  $('app').innerHTML = `<div class="done">
   <div class="mut">${OUT_LABEL[ep.outcome]||ep.outcome}</div>
   <div class="big">${fmtLong(ep.durSec)}</div>
-  <div class="mut">${s?'Worked: '+s:''}</div>
+  <div class="mut">${s?'Worked: '+s:ep.endedWhileAway?'Ended while the app was closed':''}</div>
   <div class="row">
-   <button onclick="undoOutcome()">Undo — tapped by mistake</button>
+   ${ep.endedWhileAway?'':'<button onclick="undoOutcome()">Undo — tapped by mistake</button>'}
    <button onclick="insights()">What we’ve learned</button>
    <button class="go" onclick="startEpisode()">She’s crying again</button>
   </div></div>`;
