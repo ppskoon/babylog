@@ -501,25 +501,30 @@ function syncOff(){cfg={token:'',repo:cfg.repo,seen:{},last:0,status:''};store.s
 window.addEventListener('online',syncSoon);
 setInterval(()=>{if(document.visibilityState==='visible')sync()},120000);
 
-/* ===================== White noise (pink noise, generated on the phone) ===================== */
-let actx=null, nsrc=null, noiseOn=false;
+/* ===================== White noise (generated on the phone; plays as media so the silent switch doesn't mute it) ===================== */
+let nAudio=null, nUrl=null, noiseOn=false;
 function toggleNoise(){noiseOn?stopNoise():startNoise(); const b=$('nbtn'),c=$('nbtn2');
  if(b){b.textContent=noiseOn?'■ Stop white noise':'▶ Play white noise';b.classList.toggle('on',noiseOn)}
  if(c){c.textContent=noiseOn?'■ Noise':'♪ Noise'}}
+function whiteNoiseWav(sec){
+ const rate=22050, n=rate*sec, buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
+ const w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++) v.setInt16(44+i*2,(Math.random()*2-1)*0.35*32767,true);  // pure white noise
+ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
 function startNoise(){
+ try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}   // iOS 17+: ignore silent switch
  try{
-  actx=actx||new (window.AudioContext||window.webkitAudioContext)();
-  const len=actx.sampleRate*4, buf=actx.createBuffer(1,len,actx.sampleRate), d=buf.getChannelData(0);
-  let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
-  for(let i=0;i<len;i++){const w=Math.random()*2-1;
-   b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;
-   d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}
-  nsrc=actx.createBufferSource(); nsrc.buffer=buf; nsrc.loop=true;
-  const g=actx.createGain(); g.gain.value=.8; nsrc.connect(g).connect(actx.destination); nsrc.start(); actx.resume(); noiseOn=true;
+  nUrl=nUrl||whiteNoiseWav(10);
+  nAudio=nAudio||new Audio(nUrl); nAudio.loop=true; nAudio.setAttribute('playsinline','');
+  const p=nAudio.play(); noiseOn=true;
+  if(p&&p.catch) p.catch(()=>{noiseOn=false;toast('Tap again to start the sound')});
  }catch(e){noiseOn=false}
 }
-function stopNoise(){try{nsrc&&nsrc.stop()}catch(e){} nsrc=null; noiseOn=false}
-function stopNoiseIfStep(){/* keep noise playing across steps once started — she may like it as background */}
+function stopNoise(){try{nAudio&&nAudio.pause()}catch(e){} noiseOn=false}
+function stopNoiseIfStep(){/* keep noise playing across steps once started */}
 
 /* ===================== Phone helpers ===================== */
 let wl=null;
