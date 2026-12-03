@@ -538,7 +538,7 @@ function stopFeed(){ const f = S.active.feed; if(!f) return; const now = Date.no
 function vToday(){
   let h = `<header class="head"><div><div class="eyebrow">${greeting()}</div><h1 class="title">${esc(S.baby.name||'Baby')}</h1>
     <div class="subtle">${esc(ageText() || 'Add her details in settings')}</div>
-    <div id="sync-today" style="font-size:12px;margin-top:6px;color:${!IN_CLAUDE?'var(--ink-3)':SY&&SY.status==='synced'&&!SY.outbox.length?'var(--grow)':'var(--health)'}">${esc(syncShort())}</div></div><div class="sp"></div>
+    <div id="sync-today" onclick="if(SY&&SY.status==='signedout')go('settings')" style="font-size:12px;margin-top:6px;color:${!IN_CLAUDE&&!SB_ON?'var(--ink-3)':SY&&SY.status==='synced'&&!SY.outbox.length?'var(--grow)':'var(--health)'}">${esc(syncShort())}</div></div><div class="sp"></div>
     <button class="iconbtn glass" onclick="go('settings')" aria-label="Settings">${ic('gear')}</button></header>`;
   h += hero();
 
@@ -610,7 +610,7 @@ function hero(){
       <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>`;
   }
   const lf = last(FEEDS);
-  if(!lf) return `<section class="hero glass"><div class="eyebrow">Ready when you are</div><div class="hero-info"><div class="what" style="font-size:20px;margin-top:10px">Tap Start feed to time the first feed.</div><div class="detail" style="margin-top:6px">${IN_CLAUDE?'Syncs live with shared phones.':'Everything stays on this phone.'}</div></div></section>`;
+  if(!lf) return `<section class="hero glass"><div class="eyebrow">Ready when you are</div><div class="hero-info"><div class="what" style="font-size:20px;margin-top:10px">Tap Start feed to time the first feed.</div><div class="detail" style="margin-top:6px">${IN_CLAUDE||SB_ON?'Syncs live with the other phone.':'Everything stays on this phone.'}</div></div></section>`;
   const gap = typicalGap(), ns = nextSide(), R = 57, L = 2*Math.PI*R, d = describe(lf);
   const near = gap && Date.now()-lf.start > gap*.85;
   return `<section class="hero glass"><div class="hero-row">
@@ -794,7 +794,7 @@ function vSettings(){
   <div id="exp"></div>
   ${IN_CLAUDE ? `<div class="sec"><h2>Sync</h2></div>
   <div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5"><b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b><br>Entries, running timers and baby details are stored in your Claude account and sync live with everyone this page is shared with as Editor. Each phone keeps its own copy, so logging works offline too.<div id="sync-err" style="font-size:12px;color:var(--ink-3);margin-top:8px"></div>
-    <button class="btn small" style="margin-top:12px" onclick="syncNow()">Sync now</button></div>` : `<div class="sec"><h2>Sync</h2></div><div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">This copy saves on this phone only. Use Export backup to keep a copy, or Restore to move data into the Claude version.</div>`}
+    <button class="btn small" style="margin-top:12px" onclick="syncNow()">Sync now</button></div>` : SB_ON ? `<div class="sec"><h2>Sync</h2></div><div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">${sbCardHTML()}</div>` : `<div class="sec"><h2>Sync</h2></div><div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">This copy saves on this phone only. Use Export backup to keep a copy, or Restore to move data into the Claude version.</div>`}
   <div class="sec"><h2>Install</h2></div>
   <div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">On iPhone, open this page in Safari while signed in to Claude, tap Share, then <b style="color:var(--ink)">Add to Home Screen</b>. It then opens full-screen, works offline and keeps your data safest.</div>
   <div style="text-align:center;margin-top:28px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
@@ -860,9 +860,9 @@ function diaperSheet(){
   const opt = (k, icon, col, label) => `<button onclick="saveDiaper('${k}')"><span class="badge-ic" style="--c:var(--${col})">${ic(icon)}</span>${label}</button>`;
   sheet(`<h3>Diaper</h3><div class="choice3">${opt('Wet','drop','diaper','Wet')}${opt('Dirty','dropf','dirty','Dirty')}${opt('Both','drops','diaper','Both')}</div>
     <button class="disclose" onclick="this.nextElementSibling.hidden=false;this.remove();tpSync()">Earlier time or a note</button>
-    <div hidden>${whenField()}<label class="field"><span>Note</span><input id="q-note" placeholder="Colour, rash, cream…"></label></div>`);
+    <div hidden>${whenField()}<label class="field"><span>Note</span><input id="q-dnote" placeholder="Colour, rash, cream…"></label></div>`);
 }
-function saveDiaper(kind){ const no = $('#q-note'); const t = (TP.q && $('#q-t') && !$('#q-t').closest('[hidden]')) ? (tpGet('q')||Date.now()) : Date.now(), note = no ? no.value.trim() : ''; if(t > Date.now()+5*MIN){ toast('That time is in the future'); return; }
+function saveDiaper(kind){ const no = $('#q-dnote'); const t = (TP.q && $('#q-t') && !$('#q-t').closest('[hidden]')) ? (tpGet('q')||Date.now()) : Date.now(), note = no ? no.value.trim() : ''; if(t > Date.now()+5*MIN){ toast('That time is in the future'); return; }
   const e = addEntry('diaper', note?{kind,note}:{kind}, t); closeSheet(); tpClear(); toast((kind==='Both'?'Wet + dirty':kind)+' diaper', ()=>removeEntry(e.id), e.id); render(); }
 function weightSheet(){
   tpClear(); const lw = last(['growth'], e=>+e.data.weight);
@@ -990,17 +990,18 @@ function syncLoad(){ try{ return JSON.parse(localStorage.getItem('babylog.sync')
 function syncPersist(){ try{ localStorage.setItem('babylog.sync', JSON.stringify({known:SY.known, metaJ:SY.metaJ, outbox:SY.outbox})); }catch(e){} }
 const metaJSON = () => JSON.stringify({baby:S.baby, supps:S.settings.supps, active:S.active});
 function syncText(){ const s = SY ? SY.status : 'off';
-  return {off: IN_CLAUDE ? 'Sync is off on this device — open the app from Claude while signed in.' : 'Saved on this phone only. This copy does not sync; the Claude version does.', connecting:'Connecting…', synced:'Synced'+(SY&&SY.outbox.length?'':' — up to date'), offline:'Offline — changes are kept here and sync when back online.', readonly:'This account can’t save to the shared log — the owner needs to share it as Editor.', full:'Shared storage is full — export a backup.', error:'Sync stopped — close and reopen the app.'}[s] || s; }
+  return {signedout:'Not signed in — sign in below to sync.', off: IN_CLAUDE ? 'Sync is off on this device — open the app from Claude while signed in.' : 'Saved on this phone only. This copy does not sync; the Claude version does.', connecting:'Connecting…', synced:'Synced'+(SY&&SY.outbox.length?'':' — up to date'), offline:'Offline — changes are kept here and sync when back online.', readonly: SY&&SY.backend==='sb' ? 'This account isn’t on the members list — add its email in Supabase.' : 'This account can’t save to the shared log — the owner needs to share it as Editor.', full:'Shared storage is full — export a backup.', error:'Sync stopped — close and reopen the app.'}[s] || s; }
 function syncShort(){ const s = SY ? SY.status : 'off'; const n = SY ? SY.outbox.length : 0;
-  return {off: IN_CLAUDE ? 'Not syncing — saved on this device only' : 'Saved on this phone', connecting:'Connecting to sync…', synced: n ? 'Syncing '+n+' change'+(n===1?'':'s')+'…' : 'Synced', offline:'Offline — '+n+' change'+(n===1?'':'s')+' waiting', readonly:'Not syncing — no permission to save', full:'Sync storage full', error:'Sync stopped — reopen the app'}[s] || s; }
+  return {signedout:'Not signed in — tap to sign in', off: IN_CLAUDE ? 'Not syncing — saved on this device only' : 'Saved on this phone', connecting:'Connecting to sync…', synced: n ? 'Syncing '+n+' change'+(n===1?'':'s')+'…' : 'Synced', offline:'Offline — '+n+' change'+(n===1?'':'s')+' waiting', readonly:'Not syncing — no permission to save', full:'Sync storage full', error:'Sync stopped — reopen the app'}[s] || s; }
 function syncUI(){ const el = document.getElementById('sync-status'); if(el) el.textContent = syncText();
-  const t = document.getElementById('sync-today'); if(t){ t.textContent = syncShort(); t.style.color = !IN_CLAUDE ? 'var(--ink-3)' : SY && SY.status==='synced' && !SY.outbox.length ? 'var(--grow)' : 'var(--health)'; }
+  const t = document.getElementById('sync-today'); if(t){ t.textContent = syncShort(); t.style.color = !IN_CLAUDE && !SB_ON ? 'var(--ink-3)' : SY && SY.status==='synced' && !SY.outbox.length ? 'var(--grow)' : 'var(--health)'; }
   const er = document.getElementById('sync-err'); if(er) er.textContent = SY && SY.lastErr && SY.status!=='synced' ? 'Last error: '+SY.lastErr : ''; }
-function syncNow(){ if(!SY) return; if(SY.db && !SY.ready){ SY.ready = true; } SY.status = SY.db ? SY.status : 'off'; syncDiff(); flush(); syncUI(); toast(SY.db ? 'Syncing…' : 'Sync isn’t available here'); }
+function syncNow(){ if(SY && SY.backend==='sb'){ if(!SY.user){ go('settings'); return; } sbPull().then(sbFlush); toast('Syncing…'); return; } if(!SY) return; if(SY.db && !SY.ready){ SY.ready = true; } SY.status = SY.db ? SY.status : 'off'; syncDiff(); flush(); syncUI(); toast(SY.db ? 'Syncing…' : 'Sync isn’t available here'); }
 function softRender(){ const ae = document.activeElement; if($('#layer').innerHTML || (ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName))){ SY.needRender = true; return; } render(); }
 function qE(dk, id, v){ SY.outbox = SY.outbox.filter(o=>!(o.t==='e'&&o.dk===dk&&o.id===id)); SY.outbox.push({t:'e', dk, id, v}); }
 function qM(v){ const m = SY.outbox.find(o=>o.t==='m'); if(m){ m.v.baby = v.baby; m.v.supps = v.supps; Object.assign(m.v.active, v.active); } else SY.outbox.push({t:'m', v}); }
 function syncDiff(){
+  if(SY && SY.backend==='sb') return sbDiff();
   if(!SY || !SY.ready || SY.applying) return;
   const seen = {};
   for(const e of S.entries){ seen[e.id] = 1; const j = JSON.stringify(e), k = SY.known[e.id];
@@ -1028,6 +1029,7 @@ async function writeOp(op){
     if(s.exists) throw err; await withTimeout(ref.set(body), 15000); }
 }
 async function flush(){
+  if(SY && SY.backend==='sb') return sbFlush();
   if(!SY || !SY.db || !SY.ready || SY.flushing) return; SY.flushing = true; clearTimeout(SY.retry);
   try{ while(SY.outbox.length){ const op = SY.outbox[0]; await writeOp(op); if(SY.outbox[0]===op) SY.outbox.shift(); syncPersist(); } SY.status = 'synced'; }
   catch(err){ const c = err && err.code; SY.lastErr = (c||'error')+(err && err.message ? ': '+err.message : '');
@@ -1063,10 +1065,10 @@ function applyMeta(snap){
     S.baby = {name: rb.name || S.baby.name || '', birth: rb.birth || S.baby.birth || ''};
     S.settings.supps = rs.length ? rs : S.settings.supps;
     S.active = Object.assign({}, S.active, ra);
-    SY.metaJ = remoteJ; saveLocal(); syncPersist(); softRender(); if(SY.ready) syncDiff(); return;
+    SY.metaJ = remoteJ; saveLocal(); (SY.backend==='sb' ? sbPersist : syncPersist)(); softRender(); if(SY.ready) syncDiff(); return;
   }
   S.baby = rb; S.settings.supps = rs; S.active = ra;
-  const mj = metaJSON(); if(mj===SY.metaJ) return; SY.metaJ = mj; saveLocal(); syncPersist(); softRender();
+  const mj = metaJSON(); if(mj===SY.metaJ) return; SY.metaJ = mj; saveLocal(); (SY.backend==='sb' ? sbPersist : syncPersist)(); softRender();
 }
 function syncInit(){
   const p = syncLoad() || {};
@@ -1089,8 +1091,120 @@ function syncInit(){
 }
 window.addEventListener('online', ()=>{ if(SY) flush(); });
 
+
+/* ───────── sync for the GitHub copy (own Supabase project) ───────── */
+const SB_URL = '';   /* Supabase → Project Settings → API → Project URL */
+const SB_KEY = '';   /* the anon / publishable key (safe in a public page). Never the service_role key. */
+const SB_ON = !IN_CLAUDE && !!SB_URL && !!SB_KEY;
+let sb = null;
+function sbLoad(){ try{ return JSON.parse(localStorage.getItem('babylog.sbsync')||'null'); }catch(e){ return null; } }
+function sbPersist(){ try{ localStorage.setItem('babylog.sbsync', JSON.stringify({known:SY.known, metaJ:SY.metaJ, outbox:SY.outbox, lastPull:SY.lastPull})); }catch(e){} }
+function sbInit(){
+  if(!SB_ON) return;
+  const p = sbLoad() || {};
+  Object.assign(SY, {backend:'sb', status:'connecting', known:p.known||{}, metaJ:p.metaJ||null, outbox:p.outbox||[], lastPull:p.lastPull||null, user:null, started:false});
+  const el = document.createElement('script'); el.src = 'supabase.js';
+  el.onload = () => {
+    try{ sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}}); }
+    catch(e){ SY.status = 'error'; SY.lastErr = String(e && e.message || e); syncUI(); return; }
+    sb.auth.onAuthStateChange((ev, session)=>{ const u = session && session.user || null, had = !!SY.user; SY.user = u;
+      if(u && !had) setTimeout(sbStart, 0);
+      if(!u){ SY.status = 'signedout'; syncUI(); } });
+    sb.auth.getSession().then(({data})=>{ if(!(data && data.session)){ SY.status = 'signedout'; syncUI(); softRender(); } });
+  };
+  el.onerror = () => { SY.status = 'offline'; SY.lastErr = 'could not load the sync library'; syncUI(); };
+  document.head.appendChild(el);
+}
+async function sbStart(){
+  if(SY.started) return; SY.started = true; softRender();
+  await sbPull();
+  sb.channel('babylog')
+    .on('postgres_changes', {event:'*', schema:'public', table:'entries'}, p=>sbApplyRows([p.new]))
+    .on('postgres_changes', {event:'*', schema:'public', table:'meta'}, p=>{ if(p.new && p.new.id==='state') sbApplyMeta(p.new); })
+    .subscribe();
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && SY.user) sbPull(); });
+  window.addEventListener('online', ()=>{ if(SY.user) sbPull(); });
+  setInterval(()=>{ if(!document.hidden && SY.user) sbPull(); }, 60000);
+}
+async function sbPull(){
+  try{
+    for(;;){
+      let q = sb.from('entries').select('id,data,deleted,updated_at').order('updated_at', {ascending:true}).limit(1000);
+      if(SY.lastPull) q = q.gte('updated_at', SY.lastPull);
+      const {data, error} = await q; if(error) throw error;
+      sbApplyRows(data || []);
+      const lastTs = data && data.length ? data[data.length-1].updated_at : null;
+      if(lastTs) SY.lastPull = lastTs;
+      if(!data || data.length < 1000) break;
+    }
+    const {data:m, error:me} = await sb.from('meta').select('id,data,updated_at').eq('id','state').maybeSingle(); if(me) throw me;
+    if(m) sbApplyMeta(m);
+    SY.gotMeta = true; SY.ready = true; sbPersist();
+    sbDiff();
+    if(!SY.outbox.length){ SY.status = 'synced'; syncUI(); }
+  }catch(err){ sbFail(err); }
+}
+function sbApplyRows(rows){
+  const pend = new Set(SY.outbox.filter(o=>o.t==='e').map(o=>o.id)); let changed = false;
+  SY.applying = true;
+  for(const r of rows){ if(!r || !r.id || pend.has(r.id)) continue;
+    if(r.deleted){ const i = S.entries.findIndex(e=>e.id===r.id); if(i>=0){ S.entries.splice(i,1); changed = true; } delete SY.known[r.id]; continue; }
+    const v = r.data; if(!v || typeof v!=='object' || !T[v.type] || typeof v.start!=='number' || v.id!==r.id) continue;
+    const j = JSON.stringify(v); if(SY.known[r.id]===j) continue;
+    const e = JSON.parse(j), i = S.entries.findIndex(x=>x.id===r.id); if(i>=0) S.entries[i] = e; else S.entries.push(e);
+    SY.known[r.id] = j; changed = true; }
+  SY.applying = false;
+  if(changed){ saveLocal(); sbPersist(); softRender(); }
+}
+function sbApplyMeta(m){ applyMeta({exists:true, data:()=>m.data || {}}); }
+function sbQ(op){ SY.outbox = SY.outbox.filter(o=>!(o.t===op.t && o.id===op.id)); SY.outbox.push(op); }
+function sbDiff(){
+  if(!SY.ready || SY.applying || !SY.user) return;
+  const seen = {};
+  for(const e of S.entries){ seen[e.id] = 1; const j = JSON.stringify(e); if(SY.known[e.id]===j) continue;
+    sbQ({t:'e', id:e.id, row:{id:e.id, data:JSON.parse(j), deleted:false}}); SY.known[e.id] = j; }
+  for(const id in SY.known) if(!seen[id]){ sbQ({t:'e', id, row:{id, data:null, deleted:true}}); delete SY.known[id]; }
+  const mj = metaJSON(); if(SY.gotMeta && mj!==SY.metaJ){ sbQ({t:'m', id:'state', row:{id:'state', data:JSON.parse(mj)}}); SY.metaJ = mj; }
+  sbPersist(); sbFlush();
+}
+async function sbFlush(){
+  if(!sb || !SY.user || SY.flushing) return; SY.flushing = true; clearTimeout(SY.retry);
+  try{ while(SY.outbox.length){ const op = SY.outbox[0];
+      const {error} = await sb.from(op.t==='m' ? 'meta' : 'entries').upsert(op.row); if(error) throw error;
+      if(SY.outbox[0]===op) SY.outbox.shift(); sbPersist(); }
+    SY.status = 'synced'; }
+  catch(err){ sbFail(err); }
+  finally{ SY.flushing = false; syncUI(); }
+}
+function sbFail(err){
+  const code = err && (err.code || err.status); SY.lastErr = (code ? code+': ' : '')+((err && err.message) || 'error');
+  if(code==='42501' || code===401 || code===403) SY.status = 'readonly';
+  else { SY.status = 'offline'; clearTimeout(SY.retry); SY.retry = setTimeout(()=>sbPull().then(sbFlush), 20000); }
+  syncUI();
+}
+async function sbAuth(kind){
+  const email = ($('#sb-email').value||'').trim(), password = $('#sb-pass').value||'';
+  if(!email || password.length < 8){ toast('Email and a password of at least 8 characters'); return; }
+  const r = kind==='up' ? await sb.auth.signUp({email, password}) : await sb.auth.signInWithPassword({email, password});
+  if(r.error){ toast(r.error.message); return; }
+  if(kind==='up' && !r.data.session){ toast('Check your email to confirm, then sign in here'); return; }
+  toast('Signed in'); render();
+}
+async function sbSignOut(){ try{ await sb.auth.signOut(); }catch(e){} SY.started = false; location.reload(); }
+function sbCardHTML(){
+  if(!sb) return `<b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b>`;
+  if(!SY.user) return `<b id="sync-status" style="color:var(--ink)">Sign in to sync with the other phone.</b>
+    <label class="field" style="margin-top:12px"><span>Email</span><input id="sb-email" type="email" autocomplete="username" autocapitalize="off"></label>
+    <label class="field"><span>Password</span><input id="sb-pass" type="password" autocomplete="current-password"></label>
+    <div class="btnrow"><button class="btn" onclick="sbAuth('up')">Create account</button><button class="btn main" onclick="sbAuth('in')">Sign in</button></div>`;
+  return `<b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b><br>Signed in as ${esc(SY.user.email)}. Everything syncs live with the other phone; each phone also keeps its own copy for offline use.
+    <div id="sync-err" style="font-size:12px;color:var(--ink-3);margin-top:8px"></div>
+    <div class="btnrow"><button class="btn small" onclick="syncNow()">Sync now</button><button class="btn small" onclick="sbSignOut()">Sign out</button></div>`;
+}
+
 /* ───────── boot ───────── */
 syncInit();
+sbInit();
 window.addEventListener('hashchange', ()=>{ const v = location.hash.slice(1); if(VIEWS.includes(v) && v!==view){ view = v; render(); } });
 try{ if('serviceWorker' in navigator && location.protocol==='https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}
 render();
