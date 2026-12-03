@@ -1185,7 +1185,7 @@ function sbFail(err){
 async function sbAuth(kind){
   const email = ($('#sb-email').value||'').trim(), password = $('#sb-pass').value||'';
   if(!email || password.length < 8){ toast('Email and a password of at least 8 characters'); return; }
-  const r = kind==='up' ? await sb.auth.signUp({email, password}) : await sb.auth.signInWithPassword({email, password});
+  const r = kind==='up' ? await sb.auth.signUp({email, password, options:{emailRedirectTo:'https://ppskoon.github.io/babylog/'}}) : await sb.auth.signInWithPassword({email, password});
   if(r.error){ toast(r.error.message); return; }
   if(kind==='up' && !r.data.session){ toast('Check your email to confirm, then sign in here'); return; }
   toast('Signed in'); render();
