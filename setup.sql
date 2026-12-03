@@ -42,6 +42,12 @@ drop policy if exists "family meta" on public.meta;
 create policy "family meta" on public.meta for all to authenticated
   using (public.is_member()) with check (public.is_member());
 
+-- the app talks to these tables through the API as a signed-in user
+grant usage on schema public to authenticated;
+grant select, insert, update on public.entries, public.meta to authenticated;
+grant select on public.members to authenticated;
+revoke all on public.entries, public.meta, public.members from anon;
+
 -- live updates between phones
 do $$ begin
   alter publication supabase_realtime add table public.entries, public.meta;

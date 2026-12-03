@@ -1093,8 +1093,8 @@ window.addEventListener('online', ()=>{ if(SY) flush(); });
 
 
 /* ───────── sync for the GitHub copy (own Supabase project) ───────── */
-const SB_URL = '';   /* Supabase → Project Settings → API → Project URL */
-const SB_KEY = '';   /* the anon / publishable key (safe in a public page). Never the service_role key. */
+const SB_URL = 'https://oftsqayvvbxmglqfgdfj.supabase.co';   /* Supabase → Project Settings → API → Project URL */
+const SB_KEY = 'sb_publishable_4Q34nifqGmNAijqDJvFcJw_o7NPU0ix';   /* the anon / publishable key (safe in a public page). Never the service_role key. */
 const SB_ON = !IN_CLAUDE && !!SB_URL && !!SB_KEY;
 let sb = null;
 function sbLoad(){ try{ return JSON.parse(localStorage.getItem('babylog.sbsync')||'null'); }catch(e){ return null; } }
