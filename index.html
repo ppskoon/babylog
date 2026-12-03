@@ -79,12 +79,12 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 /* ───────────── Hero ───────────── */
 .hero{padding:22px;margin-bottom:12px;overflow:hidden}
 .hero-row{display:flex;align-items:center;gap:20px}
-.ring{position:relative;width:128px;height:128px;flex:none}
+.ring{position:relative;width:144px;height:144px;flex:none}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .ring .track{stroke:var(--sunken)}
 .ring .arc{transition:stroke-dashoffset 1s linear}
 .ring .core{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .num{font:600 30px/1 var(--display);letter-spacing:-.03em}
+.ring .num{font:600 38px/1 var(--display);letter-spacing:-.035em}
 .ring .cap{font-size:12px;color:var(--ink-3);margin-top:6px;letter-spacing:.01em}
 .hero-info{flex:1;min-width:0}
 .hero-info .what{font:600 18px/1.25 var(--display);margin:8px 0 2px;letter-spacing:-.015em}
@@ -118,7 +118,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .act{border-radius:var(--r-l);padding:16px 8px 13px;display:flex;flex-direction:column;align-items:center;gap:9px;min-height:108px;justify-content:center}
 .badge-ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);font:600 19px/1 var(--display)}
 .act .l{font:600 14px/1 var(--sans)}
-.act .s{font-size:11.5px;color:var(--ink-3);margin-top:-3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.act .s{font-size:14px;font-weight:500;color:var(--ink-2);color:var(--ink-3);margin-top:-3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .act.next .badge-ic{background:var(--c);color:var(--on-accent)}
 .act.on .badge-ic{background:var(--c);color:var(--on-accent)}
 
@@ -128,7 +128,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .glance > div + div{border-left:.5px solid var(--hair)}
 .glance .k{font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
 .glance .k i{width:6px;height:6px;border-radius:50%;background:var(--c)}
-.glance .v{font:600 19px/1.15 var(--display);margin-top:6px;letter-spacing:-.02em;white-space:nowrap}
+.glance .v{font:600 25px/1.1 var(--display);margin-top:6px;letter-spacing:-.02em;white-space:nowrap}
 .glance .d{font-size:12px;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .supps{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
@@ -160,7 +160,17 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .empty{color:var(--ink-3);text-align:center;padding:26px 16px;font-size:14px;line-height:1.5}
 .note-line{text-align:center;color:var(--ink-3);font-size:13px;margin:26px 20px 0;font-style:italic}
 
-.ribbon svg{width:100%;height:auto;display:block}
+.ribbon svg{width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.ribbon{position:relative}
+.rib-head{display:flex;align-items:center;justify-content:space-between;margin:28px 4px 10px}
+.rib-head h2{font:600 13px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0}
+.rib-span{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--sunken)}
+.rib-span button{padding:6px 10px;border-radius:8px;font:500 12.5px/1 var(--sans);color:var(--ink-2)}
+.rib-span button.on{background:var(--surface-2);color:var(--ink);box-shadow:0 1px 4px -2px var(--shadow)}
+.rib-tip{position:absolute;top:6px;transform:translateX(-50%);pointer-events:none;padding:7px 10px;border-radius:12px;font:500 13px/1.25 var(--sans);white-space:nowrap;
+  background:var(--surface-2);color:var(--ink);box-shadow:0 0 0 .5px var(--hair),0 8px 20px -10px var(--shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:3}
+.rib-tip small{display:block;color:var(--ink-3);font-size:11.5px;margin-top:2px}
+.rib-hint{font-size:12px;color:var(--ink-3);margin-top:8px}
 .ribbon text{fill:var(--ink-3);font:500 10px var(--sans)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--ink-2);margin-top:10px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -471,20 +481,22 @@ function render(){
   const meta = document.querySelector('meta[name=theme-color]'); if(meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   $('#nav').innerHTML = TABS.map(([k,i,l])=>`<button class="${view===k?'on':''}" onclick="go('${k}')" aria-label="${l}" ${view===k?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('');
   const v = {today:vToday, log:vLog, trends:vTrends, health:vHealth, settings:vSettings}[view];
+  ribActive = false;
   $('#app').innerHTML = (storageOK ? '' : `<div class="notice glass">${ic('warn')}<span>This browser isn’t saving. Open the app from your home screen so nothing is lost.</span></div>`) + v();
-  live();
+  live(); bindRibbon();
 }
 function live(){
   const now = Date.now();
   document.querySelectorAll('[data-since]').forEach(el=>el.innerHTML = durHTML(now-(+el.dataset.since)));
   document.querySelectorAll('[data-ago]').forEach(el=>el.textContent = ago(+el.dataset.ago));
+  document.querySelectorAll('[data-ago-short]').forEach(el=>el.textContent = fmtDur(now-(+el.dataset.agoShort)));
   document.querySelectorAll('[data-clock]').forEach(el=>el.textContent = clockStr(+el.dataset.clock + (el.dataset.from ? now-(+el.dataset.from) : 0)));
   document.querySelectorAll('[data-ring]').forEach(el=>{ const p = Math.min(1,(now-(+el.dataset.ring))/(+el.dataset.gap)); el.style.strokeDashoffset = (1-p)*(+el.dataset.len); });
 }
 setInterval(live, 1000);
 let lastMinute = 0;
 setInterval(()=>{ const m = Math.floor(Date.now()/MIN); if(m===lastMinute) return; lastMinute = m;
-  const busy = $('#layer').innerHTML || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
+  const busy = ribActive || $('#layer').innerHTML || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
   if(!busy && (view==='today' || document.documentElement.classList.contains('night')!==isNight())) render(); }, 5000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !$('#layer').innerHTML) render(); });
 
@@ -542,28 +554,31 @@ function vToday(){
     <button class="iconbtn glass" onclick="go('settings')" aria-label="Settings">${ic('gear')}</button></header>`;
   h += hero();
 
-  const fa = S.active.feed;
-  const lf = last(FEEDS), ld = last(['diaper']), lw = last(['growth'], e=>+e.data.weight);
+  const fa = S.active.feed, sl = S.active.sleep, ls = last(['sleep'], e=>!!e.end);
+  const lf = last(FEEDS), ld = last(['diaper']);
   const act = (fn, col, inner, label, sub, cls) => `<button class="act glass ${cls||''}" style="--c:var(--${col})" onclick="${fn}" aria-label="${label}">
       <span class="badge-ic">${inner}</span><span class="l">${label}</span><span class="s">${sub||'&nbsp;'}</span></button>`;
   h += `<div class="actions">
     ${act(fa?'stopFeed()':'startFeed()','feed',ic(fa?'check':'bottle'), fa?'Stop feed':'Start feed', fa?'Feeding now':(lf?`<span data-ago="${lf.start}"></span>`:'Starts a timer'), fa?'on':'')}
     ${act('diaperSheet()','diaper',ic('drop'),'Diaper', ld ? `<span data-ago="${ld.start}"></span>` : 'Wet, dirty, both')}
-    ${act('weightSheet()','grow',ic('ruler'),'Weight', lw ? 'Last '+esc(lw.data.weight)+' kg' : 'In kg')}
+    ${act(sl?'stopSleep()':'startSleep()','sleep',ic(sl?'sun':'moon'), sl?'She’s awake':'Start sleep', sl?`Asleep <span data-ago-short="${sl.start}"></span>`:(ls&&ls.end?'Awake <span data-ago-short="'+ls.end+'"></span>':'Starts a timer'), sl?'on':'')}
   </div>
-  <button class="morebtn glass" onclick="moreSheet()">${ic('plus')}<span>More tracking</span><span class="sp"></span><span class="s">Sleep, bottle, health…</span></button>`;
+  <button class="morebtn glass" onclick="moreSheet()">${ic('plus')}<span>More tracking</span><span class="sp"></span><span class="s">Weight, bottle, health…</span></button>`;
 
   const now = Date.now(), in24 = S.entries.filter(e=>e.start>now-DAY);
   const f24 = in24.filter(isFeed).length, w24 = in24.filter(e=>e.type==='diaper'&&(e.data.kind==='Wet'||e.data.kind==='Both')).length, d24 = in24.filter(e=>e.type==='diaper'&&(e.data.kind==='Dirty'||e.data.kind==='Both')).length, s24 = overlap(sleepIntervals(), now-DAY, now);
   h += `<div class="glance glass">
     <div style="--c:var(--diaper)"><div class="k"><i></i>Diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? esc(describe(ld).sub)+' · '+fmtTime(ld.start) : 'None yet'}</div></div>
-    <div style="--c:var(--grow)"><div class="k"><i></i>Weight</div><div class="v">${lw?esc(lw.data.weight)+'<span class="u">kg</span>':'—'}</div><div class="d">${lw? shortDate(lw.start) : 'None yet'}</div></div>
+    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep':'Awake'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${fmtDur(s24)} in 24h</div></div>
     <div style="--c:var(--feed)"><div class="k"><i></i>24 hours</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${w24} wet · ${d24} dirty</div></div>
   </div>`;
 
 
-  h += `<div class="sec"><h2>Last 24 hours</h2></div><div class="card glass ribbon">${ribbon()}
-    <div class="legend"><span style="--c:var(--sleep)"><i></i>Sleep</span><span style="--c:var(--feed)"><i></i>Feed</span><span style="--c:var(--diaper)"><i></i>Diaper</span></div></div>`;
+  const rs = S.settings.ribSpan || 24;
+  h += `<div class="rib-head"><h2>Last ${rs===72?'3 days':rs+' hours'}</h2><div class="rib-span">${[12,24,72].map(v=>`<button class="${rs===v?'on':''}" onclick="S.settings.ribSpan=${v};save();render()">${v===72?'3d':v+'h'}</button>`).join('')}</div></div>
+    <div class="card glass ribbon" id="ribcard">${ribbon(rs)}
+    <div class="legend"><span style="--c:var(--sleep)"><i></i>Sleep</span><span style="--c:var(--feed)"><i></i>Feed</span><span style="--c:var(--diaper)"><i></i>Diaper</span></div>
+    <div class="rib-hint">Slide a finger along the timeline to see each moment · tap one to edit it, or an empty spot to add something there</div></div>`;
 
   const rec = sorted().slice(0,5);
   h += `<div class="sec"><h2>Recent</h2>${rec.length?`<button class="link" onclick="go('log')">See all</button>`:''}</div>
@@ -623,20 +638,75 @@ function hero(){
       <div class="what">${esc(d.title)}</div><div class="detail">${esc(d.sub)||'&nbsp;'}</div></div></div>
     <div class="foot">${gap ? (near ? 'Around her usual feeding time' : `Feeding roughly every ${fmtDur(gap)} over the last day`) : 'Her rhythm will show here after a few feeds'}</div></section>`;
 }
-function ribbon(){
-  const W = 340, H = 74, now = Date.now(), t0 = now-DAY, X = t => 2+(W-4)*(t-t0)/DAY;
+let RIB = null, ribActive = false;
+function ribbon(hours){
+  const span = (hours||24)*HOUR, W = 340, H = 78, now = Date.now(), t0 = now-span, X = t => 2+(W-4)*(t-t0)/span;
+  const items = [];
   let g = '';
   for(let d = dayStart(t0); d < now; d += DAY){ const a = Math.max(t0, d-3*HOUR), b = Math.min(now, d+7*HOUR); if(b>a) g += `<rect x="${X(a)}" y="2" width="${X(b)-X(a)}" height="54" rx="10" fill="var(--sunken)"/>`; }
-  for(let i=0;i<=4;i++){ const t = t0+i*6*HOUR, x = X(t);
-    if(i>0 && i<4) g += `<line x1="${x}" x2="${x}" y1="6" y2="52" stroke="var(--hair)"/>`;
-    g += `<text x="${x}" y="70" text-anchor="${i===0?'start':i===4?'end':'middle'}">${i===4?'Now':fmtTime(t)}</text>`; }
-  sleepIntervals().forEach(([s,e])=>{ if(e<t0) return; const a = Math.max(s,t0); g += `<rect x="${X(a)}" y="10" width="${Math.max(3,X(e)-X(a))}" height="14" rx="7" fill="var(--sleep)" opacity=".85"/>`; });
+  const step = hours<=12 ? 3*HOUR : hours<=24 ? 6*HOUR : DAY, ticks = [];
+  for(let t = Math.ceil(t0/step)*step; t < now - step*0.25; t += step) ticks.push(t);
+  ticks.forEach(t=>{ const x = X(t); g += `<line x1="${x}" x2="${x}" y1="6" y2="52" stroke="var(--hair)"/><text x="${x}" y="70" text-anchor="middle">${hours>24 ? new Date(t).toLocaleDateString(undefined,{weekday:'short'}) : fmtTime(t)}</text>`; });
+  g += `<text x="${W-2}" y="70" text-anchor="end">Now</text>`;
+  S.entries.forEach(e=>{ if(e.type==='sleep' && e.end && e.end>t0){ const a = Math.max(e.start,t0);
+      g += `<rect x="${X(a)}" y="10" width="${Math.max(3,X(e.end)-X(a))}" height="14" rx="7" fill="var(--sleep)" opacity=".85"/>`; items.push({kind:'sleep', a:X(a), b:X(e.end), y:17, t:e.start, e}); } });
+  if(S.active.sleep && now>t0){ const a = Math.max(S.active.sleep.start,t0); g += `<rect x="${X(a)}" y="10" width="${Math.max(3,X(now)-X(a))}" height="14" rx="7" fill="var(--sleep)" opacity=".55"/>`; items.push({kind:'sleepnow', a:X(a), b:X(now), y:17, t:S.active.sleep.start}); }
+  const r = hours>24 ? 3.2 : 4.5;
   S.entries.forEach(e=>{ if(e.start<t0) return;
-    if(isFeed(e)) g += `<circle cx="${X(e.start)}" cy="35" r="4.5" fill="var(--feed)"/>`;
-    if(e.type==='diaper') g += `<rect x="${X(e.start)-1.75}" y="43" width="3.5" height="8" rx="1.75" fill="var(--${e.data.kind==='Dirty'?'dirty':'diaper'})"/>`; });
-  const fa = S.active.feed||S.active.breast; if(fa) g += `<circle cx="${X(fa.start)}" cy="35" r="6" fill="none" stroke="var(--feed)" stroke-width="2"/>`;
+    if(isFeed(e)){ g += `<circle cx="${X(e.start)}" cy="35" r="${r}" fill="var(--feed)"/>`; items.push({kind:'feed', a:X(e.start), b:X(e.start), y:35, t:e.start, e}); }
+    if(e.type==='diaper'){ g += `<rect x="${X(e.start)-1.75}" y="43" width="3.5" height="8" rx="1.75" fill="var(--${e.data.kind==='Dirty'?'dirty':'diaper'})"/>`; items.push({kind:'diaper', a:X(e.start), b:X(e.start), y:47, t:e.start, e}); } });
+  const fa = S.active.feed||S.active.breast; if(fa && fa.start>t0){ g += `<circle cx="${X(fa.start)}" cy="35" r="6" fill="none" stroke="var(--feed)" stroke-width="2"/>`; items.push({kind:'feednow', a:X(fa.start), b:X(now), y:35, t:fa.start}); }
   g += `<line x1="${W-2}" x2="${W-2}" y1="4" y2="54" stroke="var(--ink-3)" stroke-width="1.5" stroke-linecap="round"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep, feeds and diapers over the last 24 hours">${g}</svg>`;
+  g += `<g id="rib-cur" style="display:none"><line x1="0" x2="0" y1="2" y2="56" stroke="var(--ink)" stroke-width="1.2" opacity=".55"/><circle cx="0" cy="0" r="7" fill="none" stroke="var(--ink)" stroke-width="1.5" opacity="0"/></g>`;
+  RIB = {t0, span, W, items};
+  return `<svg id="rib" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep, feeds and diapers over the last ${hours} hours">${g}</svg>`;
+}
+function ribPick(clientX, clientY){
+  const svg = $('#rib'); if(!svg || !RIB) return null; const r = svg.getBoundingClientRect();
+  const k = RIB.W / r.width, x = (clientX - r.left)*k, y = (clientY - r.top)*k;
+  const t = RIB.t0 + Math.min(1, Math.max(0, (x-2)/(RIB.W-4)))*RIB.span;
+  let best = null, bd = 1e9;
+  for(const it of RIB.items){ const dx = x < it.a ? it.a-x : x > it.b ? x-it.b : 0; const d = dx + Math.abs(y-it.y)*0.25; if(dx <= 9 && d < bd){ bd = d; best = it; } }
+  return {x, t, it:best};
+}
+function ribDescribe(it, t){
+  if(!it) return `<b>${fmtTime(t)}</b>${RIB.span>DAY?' · '+dayLabel(t):''}<small>Tap to add something here</small>`;
+  const prevFeed = it.kind==='feed' ? S.entries.filter(x=>isFeed(x)&&x.start<it.t).sort((a,b)=>b.start-a.start)[0] : null;
+  switch(it.kind){
+    case 'feed': { const d = describe(it.e); return `<b>Feed · ${fmtTime(it.t)}</b>${d.sub?' · '+esc(d.sub):''}<small>${prevFeed?fmtDur(it.t-prevFeed.start)+' after the previous feed · ':''}tap to edit</small>`; }
+    case 'diaper': return `<b>Diaper · ${fmtTime(it.t)}</b> · ${esc(describe(it.e).sub)}<small>tap to edit</small>`;
+    case 'sleep': return `<b>Sleep · ${fmtTime(it.e.start)}–${fmtTime(it.e.end)}</b><small>${fmtDur(it.e.end-it.e.start)} · tap to edit</small>`;
+    case 'sleepnow': return `<b>Asleep since ${fmtTime(it.t)}</b><small>${fmtDur(Date.now()-it.t)} so far</small>`;
+    case 'feednow': return `<b>Feeding since ${fmtTime(it.t)}</b><small>${fmtDur(Date.now()-it.t)} so far</small>`;
+  }
+}
+function bindRibbon(){
+  const svg = $('#rib'), card = $('#ribcard'); if(!svg || !card) return;
+  let tip = null, down = null, moved = false, lastIt = null;
+  const show = ev => { const p = ribPick(ev.clientX, ev.clientY); if(!p) return;
+    const cur = $('#rib-cur'), cx = p.it ? (p.it.a===p.it.b ? p.it.a : Math.min(Math.max(p.x,p.it.a),p.it.b)) : p.x;
+    cur.style.display = ''; cur.setAttribute('transform', `translate(${cx},0)`);
+    const ring = cur.querySelector('circle'); ring.setAttribute('cy', p.it ? p.it.y : 0); ring.setAttribute('opacity', p.it ? '.6' : '0');
+    if(!tip){ tip = document.createElement('div'); tip.className = 'rib-tip'; card.appendChild(tip); }
+    tip.innerHTML = ribDescribe(p.it, p.t);
+    const cr = card.getBoundingClientRect(), sr = svg.getBoundingClientRect(), px = sr.left - cr.left + cx*sr.width/RIB.W;
+    const w = tip.offsetWidth, left = Math.min(cr.width - w/2 - 6, Math.max(w/2 + 6, px));
+    tip.style.left = left+'px'; tip.style.top = (sr.bottom - cr.top - 8)+'px';
+    if(p.it !== lastIt){ lastIt = p.it; if(p.it) buzz(); }
+    return p; };
+  const hide = () => { ribActive = false; const cur = $('#rib-cur'); if(cur) cur.style.display = 'none'; if(tip){ tip.remove(); tip = null; } lastIt = null; };
+  svg.addEventListener('pointerdown', ev => { ribActive = true; down = {x:ev.clientX, y:ev.clientY}; moved = false; show(ev); try{ svg.setPointerCapture(ev.pointerId); }catch(e){} });
+  svg.addEventListener('pointermove', ev => { if(ev.pointerType==='mouse' && !down){ ribActive = true; show(ev); return; } if(!down) return;
+    if(Math.abs(ev.clientX-down.x) > 6) moved = true; show(ev); });
+  svg.addEventListener('pointerup', ev => { if(!down) return; const p = ribPick(ev.clientX, ev.clientY); const wasTap = !moved; down = null;
+    if(ev.pointerType!=='mouse') setTimeout(hide, wasTap ? 0 : 1600);
+    if(!wasTap || !p) return; hide();
+    if(p.it && p.it.e) editSheet(p.it.e.id);
+    else if(p.it && p.it.kind==='sleepnow') adjustStart('sleep');
+    else if(p.it && p.it.kind==='feednow') adjustStart('feed');
+    else { let t = Math.round(p.t/(5*MIN))*5*MIN; if(t > Date.now()) t = Math.floor(Date.now()/(5*MIN))*5*MIN; moreSheet(t); } });
+  svg.addEventListener('pointercancel', () => { down = null; hide(); });
+  svg.addEventListener('pointerleave', ev => { if(ev.pointerType==='mouse') hide(); });
 }
 function rowHTML(e, withDate){
   const d = describe(e);
@@ -922,6 +992,7 @@ function moreSheet(at){
   const list = ['feed','diaper','growth','sleep','bottle','solids','temp','med','vaccine','doctor','milestone','note'];
   const atArg = at ? ','+at : '', t0 = dayStart(Date.now()), sl = S.active.sleep;
   const top = at ? '' : `<p class="sheet-sub">Everything beyond the quick buttons. For something that already happened, pick it and set the time on the next screen.</p>
+    <button class="btn" style="width:100%;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--grow)" onclick="weightSheet()">${ic('ruler')}Log weight</button>
     <button class="btn" style="width:100%;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--sleep)" onclick="${sl?'stopSleep();closeSheet()':'startSleep()'}">${ic(sl?'sun':'moon')}${sl?'She’s awake — stop sleep timer':'Start sleep timer'}</button>
     ${S.settings.supps.length ? `<div class="supps" style="justify-content:center;margin-bottom:18px">${S.settings.supps.map(n=>{ const g = S.entries.find(e=>e.type==='supp'&&e.data.name===n&&e.start>=t0);
       return `<button class="supp glass ${g?'on':''}" onclick="toggleSupp(${esc(JSON.stringify(n))},this)" aria-pressed="${!!g}"><span class="box">${g?ic('check'):''}</span>${esc(n)}</button>`; }).join('')}</div>` : ''}`;
