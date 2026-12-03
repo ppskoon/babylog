@@ -1105,9 +1105,10 @@ function sbInit(){
   Object.assign(SY, {backend:'sb', status:'connecting', known:p.known||{}, metaJ:p.metaJ||null, outbox:p.outbox||[], lastPull:p.lastPull||null, user:null, started:false});
   const el = document.createElement('script'); el.src = 'supabase.js';
   el.onload = () => {
-    try{ sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}}); }
+    try{ sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'implicit'}}); }
     catch(e){ SY.status = 'error'; SY.lastErr = String(e && e.message || e); syncUI(); return; }
     sb.auth.onAuthStateChange((ev, session)=>{ const u = session && session.user || null, had = !!SY.user; SY.user = u;
+      if(ev==='PASSWORD_RECOVERY') setTimeout(newPasswordSheet, 300);
       if(u && !had) setTimeout(sbStart, 0);
       if(!u){ SY.status = 'signedout'; syncUI(); } });
     sb.auth.getSession().then(({data})=>{ if(!(data && data.session)){ SY.status = 'signedout'; syncUI(); softRender(); } });
@@ -1186,9 +1187,24 @@ async function sbAuth(kind){
   const email = ($('#sb-email').value||'').trim(), password = $('#sb-pass').value||'';
   if(!email || password.length < 8){ toast('Email and a password of at least 8 characters'); return; }
   const r = kind==='up' ? await sb.auth.signUp({email, password, options:{emailRedirectTo:'https://ppskoon.github.io/babylog/'}}) : await sb.auth.signInWithPassword({email, password});
-  if(r.error){ toast(r.error.message); return; }
+  if(r.error){ toast(/invalid login/i.test(r.error.message) ? 'Wrong email or password \u2014 tap Forgot password? to set a new one' : r.error.message); return; }
   if(kind==='up' && !r.data.session){ toast('Check your email to confirm, then sign in here'); return; }
   toast('Signed in'); render();
+}
+async function sbForgot(){
+  const email = ($('#sb-email').value||'').trim(); if(!email){ toast('Fill in your email first'); return; }
+  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo:'https://ppskoon.github.io/babylog/'});
+  toast(error ? error.message : 'Reset link sent \u2014 check your email');
+}
+function newPasswordSheet(){
+  sheet(`<h3>Choose a new password</h3><label class="field"><span>New password (8+ characters)</span><input id="sb-new" type="password" autocomplete="new-password"></label>
+    <div class="btnrow"><button class="btn" onclick="closeSheet()">Cancel</button><button class="btn main" onclick="saveNewPassword()">Save</button></div>`);
+}
+async function saveNewPassword(){
+  const pw = $('#sb-new').value||''; if(pw.length < 8){ toast('At least 8 characters'); return; }
+  const {error} = await sb.auth.updateUser({password:pw});
+  if(error){ toast(error.message); return; }
+  closeSheet(); toast('Password changed \u2014 sign in with it in the app'); render();
 }
 async function sbSignOut(){ try{ await sb.auth.signOut(); }catch(e){} SY.started = false; location.reload(); }
 function sbCardHTML(){
@@ -1196,7 +1212,8 @@ function sbCardHTML(){
   if(!SY.user) return `<b id="sync-status" style="color:var(--ink)">Sign in to sync with the other phone.</b>
     <label class="field" style="margin-top:12px"><span>Email</span><input id="sb-email" type="email" autocomplete="username" autocapitalize="off"></label>
     <label class="field"><span>Password</span><input id="sb-pass" type="password" autocomplete="current-password"></label>
-    <div class="btnrow"><button class="btn" onclick="sbAuth('up')">Create account</button><button class="btn main" onclick="sbAuth('in')">Sign in</button></div>`;
+    <div class="btnrow"><button class="btn" onclick="sbAuth('up')">Create account</button><button class="btn main" onclick="sbAuth('in')">Sign in</button></div>
+    <button class="disclose" onclick="sbForgot()">Forgot password?</button>`;
   return `<b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b><br>Signed in as ${esc(SY.user.email)}. Everything syncs live with the other phone; each phone also keeps its own copy for offline use.
     <div id="sync-err" style="font-size:12px;color:var(--ink-3);margin-top:8px"></div>
     <div class="btnrow"><button class="btn small" onclick="syncNow()">Sync now</button><button class="btn small" onclick="sbSignOut()">Sign out</button></div>`;
