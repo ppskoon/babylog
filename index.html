@@ -114,7 +114,16 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .quiet{display:block;margin:12px auto 0;font-size:14px;color:var(--ink-3);padding:6px 10px}
 
 /* ───────────── Actions ───────────── */
-.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.log-h{font:600 13px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:26px 4px 10px}
+.do{height:84px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  background:var(--c);color:var(--on-accent);font:600 15px/1.1 var(--sans);
+  box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 10px 22px -12px var(--c),0 2px 4px -2px rgba(0,0,0,.15)}
+.do svg.i{width:26px;height:26px;stroke-width:2}
+.do:active{transform:scale(.96);filter:brightness(.95)}
+.do.on{background:transparent;color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.do.on .pulse{width:8px;height:8px;border-radius:50%;background:currentColor;animation:beat 2s var(--ease) infinite}
+.morebtn.secondary{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1.5px var(--hair) inset;justify-content:center;gap:8px}
 .act{border-radius:var(--r-l);padding:16px 8px 13px;display:flex;flex-direction:column;align-items:center;gap:9px;min-height:108px;justify-content:center}
 .badge-ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);font:600 19px/1 var(--display)}
 .act .l{font:600 14px/1 var(--sans)}
@@ -555,25 +564,22 @@ function vToday(){
   h += hero();
 
   const fa = S.active.feed, sl = S.active.sleep, ls = last(['sleep'], e=>!!e.end);
-  const lf = last(FEEDS), ld = last(['diaper']);
-  const act = (fn, col, inner, label, sub, cls) => `<button class="act glass ${cls||''}" style="--c:var(--${col})" onclick="${fn}" aria-label="${label}">
-      <span class="badge-ic">${inner}</span><span class="l">${label}</span><span class="s">${sub||'&nbsp;'}</span></button>`;
-  h += `<div class="actions">
-    ${act(fa?'stopFeed()':'startFeed()','feed',ic(fa?'check':'bottle'), fa?'Stop feed':'Start feed', fa?'Feeding now':(lf?`<span data-ago="${lf.start}"></span>`:'Starts a timer'), fa?'on':'')}
-    ${act('diaperSheet()','diaper',ic('drop'),'Diaper', ld ? `<span data-ago="${ld.start}"></span>` : 'Wet, dirty, both')}
-    ${act(sl?'stopSleep()':'startSleep()','sleep',ic(sl?'sun':'moon'), sl?'She’s awake':'Start sleep', sl?`Asleep <span data-ago-short="${sl.start}"></span>`:(ls&&ls.end?'Awake <span data-ago-short="'+ls.end+'"></span>':'Starts a timer'), sl?'on':'')}
-  </div>
-  <button class="morebtn glass" onclick="moreSheet()">${ic('plus')}<span>More tracking</span><span class="sp"></span><span class="s">Weight, bottle, health…</span></button>`;
-
-  const now = Date.now(), in24 = S.entries.filter(e=>e.start>now-DAY);
-  const f24 = in24.filter(isFeed).length, w24 = in24.filter(e=>e.type==='diaper'&&(e.data.kind==='Wet'||e.data.kind==='Both')).length, d24 = in24.filter(e=>e.type==='diaper'&&(e.data.kind==='Dirty'||e.data.kind==='Both')).length, s24 = overlap(sleepIntervals(), now-DAY, now);
-  const dN = in24.filter(e=>e.type==='diaper').length;
+  const ld = last(['diaper']);
+  const now = Date.now(), in24 = S.entries.filter(e=>e.start>now-DAY), s24 = overlap(sleepIntervals(), now-DAY, now);
+  const f24 = in24.filter(isFeed).length, dN = in24.filter(e=>e.type==='diaper').length;
   h += `<div class="glance glass">
-    <div style="--c:var(--diaper)"><div class="k"><i></i>Last diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? 'ago · '+esc((describe(ld).sub||'').toLowerCase())+' at '+fmtTime(ld.start) : 'None yet'}</div></div>
-    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep for':'Awake for'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${sl?'since '+fmtTime(sl.start):(ls?'woke at '+fmtTime(ls.end):'No sleep logged')}</div></div>
+    <div style="--c:var(--diaper)"><div class="k"><i></i>Since diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? esc(describe(ld).sub||'')+' · '+fmtTime(ld.start) : 'None yet'}</div></div>
+    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep for':'Awake for'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${sl?'fell asleep '+fmtTime(sl.start):(ls?'woke up '+fmtTime(ls.end):'No sleep logged')}</div></div>
     <div style="--c:var(--feed)"><div class="k"><i></i>Past 24h</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${dN} ${dN===1?'diaper':'diapers'}<br>${fmtDur(s24)} sleep</div></div>
   </div>`;
 
+  const btn = (fn, col, icon, label, on) => `<button class="do ${on?'on':''}" style="--c:var(--${col})" onclick="${fn}">${on?'<span class="pulse"></span>':ic(icon)}<span>${label}</span></button>`;
+  h += `<div class="log-h">Log</div><div class="actions">
+    ${btn(fa?'stopFeed()':'startFeed()','feed','bottle', fa?'Stop feed':'Start feed', !!fa)}
+    ${btn('diaperSheet()','diaper','drop','Diaper', false)}
+    ${btn(sl?'stopSleep()':'startSleep()','sleep','moon', sl?'Woke up':'Start sleep', !!sl)}
+  </div>
+  <button class="morebtn secondary" onclick="moreSheet()">${ic('plus')}<span>More: weight, bottle, health…</span></button>`;
 
   const rs = S.settings.ribSpan || 24;
   h += `<div class="rib-head"><h2>Last ${rs===72?'3 days':rs+' hours'}</h2><div class="rib-span">${[12,24,72].map(v=>`<button class="${rs===v?'on':''}" onclick="S.settings.ribSpan=${v};save();render()">${v===72?'3d':v+'h'}</button>`).join('')}</div></div>
