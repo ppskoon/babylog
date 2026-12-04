@@ -126,10 +126,10 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;padding:4px 0}
 .glance > div{padding:12px 14px}
 .glance > div + div{border-left:.5px solid var(--hair)}
-.glance .k{font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.glance .k{font-size:13px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
 .glance .k i{width:6px;height:6px;border-radius:50%;background:var(--c)}
 .glance .v{font:600 25px/1.1 var(--display);margin-top:6px;letter-spacing:-.02em;white-space:nowrap}
-.glance .d{font-size:12px;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glance .d{font-size:12.5px;line-height:1.35;color:var(--ink-2);margin-top:4px}
 
 .supps{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
 .supp{display:inline-flex;align-items:center;gap:8px;padding:9px 14px 9px 10px;border-radius:999px;font:500 14px/1 var(--sans);color:var(--ink-2)}
@@ -567,10 +567,11 @@ function vToday(){
 
   const now = Date.now(), in24 = S.entries.filter(e=>e.start>now-DAY);
   const f24 = in24.filter(isFeed).length, w24 = in24.filter(e=>e.type==='diaper'&&(e.data.kind==='Wet'||e.data.kind==='Both')).length, d24 = in24.filter(e=>e.type==='diaper'&&(e.data.kind==='Dirty'||e.data.kind==='Both')).length, s24 = overlap(sleepIntervals(), now-DAY, now);
+  const dN = in24.filter(e=>e.type==='diaper').length;
   h += `<div class="glance glass">
-    <div style="--c:var(--diaper)"><div class="k"><i></i>Diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? esc(describe(ld).sub)+' · '+fmtTime(ld.start) : 'None yet'}</div></div>
-    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep':'Awake'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${fmtDur(s24)} in 24h</div></div>
-    <div style="--c:var(--feed)"><div class="k"><i></i>24 hours</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${w24} wet · ${d24} dirty</div></div>
+    <div style="--c:var(--diaper)"><div class="k"><i></i>Last diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? 'ago · '+esc((describe(ld).sub||'').toLowerCase())+' at '+fmtTime(ld.start) : 'None yet'}</div></div>
+    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep for':'Awake for'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${sl?'since '+fmtTime(sl.start):(ls?'woke at '+fmtTime(ls.end):'No sleep logged')}</div></div>
+    <div style="--c:var(--feed)"><div class="k"><i></i>Past 24h</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${dN} ${dN===1?'diaper':'diapers'}<br>${fmtDur(s24)} sleep</div></div>
   </div>`;
 
 
