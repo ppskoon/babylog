@@ -874,7 +874,15 @@ function vSettings(){
     <button class="btn small" style="margin-top:12px" onclick="syncNow()">Sync now</button></div>` : SB_ON ? `<div class="sec"><h2>Sync</h2></div><div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">${sbCardHTML()}</div>` : `<div class="sec"><h2>Sync</h2></div><div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">This copy saves on this phone only. Use Export backup to keep a copy, or Restore to move data into the Claude version.</div>`}
   <div class="sec"><h2>Install</h2></div>
   <div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5">On iPhone, open this page in Safari${IN_CLAUDE?' while signed in to Claude':''}, tap Share, then <b style="color:var(--ink)">Add to Home Screen</b>. It then opens full-screen, works offline and keeps your data safest.</div>
-  <div style="text-align:center;margin-top:28px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
+  <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
+  <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
+}
+const APP_VERSION = '2026-12-04 b';
+async function forceUpdate(){
+  toast('Updating\u2026');
+  try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
+  try{ if(window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+  location.replace(location.pathname + '?u=' + Date.now() + location.hash);
 }
 function saveSettings(){ S.baby.name = $('#s-name').value.trim(); S.baby.birth = $('#s-birth').value; S.settings.supps = $('#s-supps').value.split(',').map(s=>s.trim()).filter(Boolean); save(); toast('Saved'); }
 let dlCap = null;
