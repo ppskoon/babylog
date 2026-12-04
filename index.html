@@ -865,28 +865,38 @@ function bars(series, opt){
 }
 function vTrends(){
   const t0 = dayStart(Date.now()), days = [];
-  for(let i=trRange-1;i>=0;i--){ const d = t0-i*DAY, dt = new Date(d);
-    days.push({label: trRange<=7 ? dt.toLocaleDateString(undefined,{weekday:'narrow'}) : (i%Math.ceil(trRange/7)===0 ? dt.getDate() : ''), today:i===0, s:dayStats(d)}); }
-  const full = days.slice(0,-1), avg = f => full.length ? full.reduce((a,x)=>a+f(x.s),0)/full.length : 0;
-  const ser = f => days.map(x=>({label:x.label, today:x.today, vals:f(x.s)}));
+  /* start at the first day anything was logged; skip empty days in every average */
+  const first = S.entries.length ? dayStart(Math.min(...S.entries.map(e=>e.start))) : t0;
+  const span = Math.max(1, Math.min(trRange, Math.round((t0-first)/DAY)+1));
+  for(let i=span-1;i>=0;i--){ const d = t0-i*DAY, dt = new Date(d), es = S.entries.filter(e=>e.start>=d && e.start<d+DAY);
+    days.push({label: span<=7 ? dt.toLocaleDateString(undefined,{weekday:'narrow'}) : (i%Math.ceil(span/7)===0 ? dt.getDate() : ''), today:i===0, s:dayStats(d),
+      has:{feed: es.some(isFeed), sleep: es.some(e=>e.type==='sleep'), diaper: es.some(e=>e.type==='diaper'), bottle: es.some(e=>e.type==='bottle'||e.type==='pump'), breast: es.some(e=>e.type==='breast')}}); }
+  const full = days.filter(x=>!x.today);
+  /* average over completed days that have that kind of data */
+  const avgOf = (k, f) => { const ds = full.filter(x=>x.has[k]); return ds.length ? ds.reduce((a,x)=>a+f(x.s),0)/ds.length : null; };
+  const nOf = k => full.filter(x=>x.has[k]).length;
+  const num = (v, dp) => v===null ? '—' : v.toFixed(dp);
+  const over = k => { const n = nOf(k); return n ? `${n} ${n===1?'day':'days'}` : 'no full day yet'; };
+  const ser = (k, f) => days.map(x=>({label:x.label, today:x.today, vals: x.has[k] ? f(x.s) : f(x.s).map(()=>0)}));
   const card = (title, sub, svg, legend) => `<div class="card glass" style="margin-bottom:12px"><div class="chart-h"><b>${title}</b><span>${sub}</span></div>${svg}${legend||''}</div>`;
+  const aF = avgOf('feed', s=>s.feeds), aS = avgOf('sleep', s=>s.sleep), aW = avgOf('diaper', s=>s.wet), aD = avgOf('diaper', s=>s.dirty), aL = avgOf('sleep', s=>s.longest);
   let h = `<header class="head"><div><div class="eyebrow">Patterns</div><h1 class="title">Trends</h1></div></header>
     <div class="seg wide">${[7,14,30].map(r=>`<button class="${trRange===r?'on':''}" onclick="trRange=${r};render()">${r} days</button>`).join('')}</div>
-    <div class="kpis glass"><div style="--c:var(--feed)"><div class="v">${avg(s=>s.feeds).toFixed(1)}</div><div class="k">Feeds a day</div></div>
-      <div style="--c:var(--sleep)"><div class="v">${durHTML(avg(s=>s.sleep))}</div><div class="k">Sleep a day</div></div>
-      <div style="--c:var(--diaper)"><div class="v">${avg(s=>s.wet).toFixed(1)}</div><div class="k">Wet diapers</div></div></div>`;
-  h += card('Feeds', 'per day', bars(ser(s=>[s.feeds]), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:avg(s=>s.feeds)}));
-  h += card('Sleep', 'hours per day', bars(ser(s=>[s.sleep/HOUR]), {cols:['var(--sleep)'], fmt:v=>Math.round(v)+'h', avg:avg(s=>s.sleep)/HOUR}));
-  h += card('Longest stretch', fmtDur(avg(s=>s.longest))+' on average', bars(ser(s=>[s.longest/HOUR]), {cols:['var(--sleep)'], fmt:v=>v.toFixed(1)+'h', avg:avg(s=>s.longest)/HOUR}));
-  h += card('Diapers', `${avg(s=>s.wet).toFixed(1)} wet · ${avg(s=>s.dirty).toFixed(1)} dirty`, bars(ser(s=>[s.wet,s.dirty]), {cols:['var(--diaper)','var(--dirty)'], fmt:v=>Math.round(v)}),
+    <div class="kpis glass"><div style="--c:var(--feed)"><div class="v">${num(aF,1)}</div><div class="k">Feeds a day</div></div>
+      <div style="--c:var(--sleep)"><div class="v">${aS===null?'—':durHTML(aS)}</div><div class="k">Sleep a day</div></div>
+      <div style="--c:var(--diaper)"><div class="v">${num(aW,1)}</div><div class="k">Wet diapers</div></div></div>`;
+  h += card('Feeds', `per day · avg over ${over('feed')}`, bars(ser('feed', s=>[s.feeds]), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:aF}));
+  h += card('Sleep', `hours per day · avg over ${over('sleep')}`, bars(ser('sleep', s=>[s.sleep/HOUR]), {cols:['var(--sleep)'], fmt:v=>Math.round(v)+'h', avg:aS===null?null:aS/HOUR}));
+  h += card('Longest stretch', aL===null ? 'no full day yet' : fmtDur(aL)+' on average', bars(ser('sleep', s=>[s.longest/HOUR]), {cols:['var(--sleep)'], fmt:v=>v.toFixed(1)+'h', avg:aL===null?null:aL/HOUR}));
+  h += card('Diapers', aW===null ? 'no full day yet' : `${aW.toFixed(1)} wet · ${aD.toFixed(1)} dirty a day`, bars(ser('diaper', s=>[s.wet,s.dirty]), {cols:['var(--diaper)','var(--dirty)'], fmt:v=>Math.round(v)}),
     `<div class="legend"><span style="--c:var(--diaper)"><i></i>Wet</span><span style="--c:var(--dirty)"><i></i>Dirty</span></div>`);
-  if(days.some(x=>x.s.ml||x.s.pumped)) h += card('Bottle & pumped', Math.round(avg(s=>s.ml))+' ml bottle a day', bars(ser(s=>[s.ml,s.pumped]), {cols:['var(--feed)','var(--grow)'], fmt:v=>Math.round(v)}),
-    `<div class="legend"><span style="--c:var(--feed)"><i></i>Bottle</span><span style="--c:var(--grow)"><i></i>Pumped</span></div>`);
-  if(days.some(x=>x.s.breastMin)) h += card('Breastfeeding', Math.round(avg(s=>s.breastMin))+' min a day', bars(ser(s=>[s.breastMin]), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:avg(s=>s.breastMin)}));
+  if(days.some(x=>x.has.bottle)){ const aB = avgOf('bottle', s=>s.ml); h += card('Bottle & pumped', aB===null ? 'no full day yet' : Math.round(aB)+' ml bottle a day', bars(ser('bottle', s=>[s.ml,s.pumped]), {cols:['var(--feed)','var(--grow)'], fmt:v=>Math.round(v)}),
+    `<div class="legend"><span style="--c:var(--feed)"><i></i>Bottle</span><span style="--c:var(--grow)"><i></i>Pumped</span></div>`); }
+  if(days.some(x=>x.has.breast)){ const aBr = avgOf('breast', s=>s.breastMin); h += card('Breastfeeding', aBr===null ? 'no full day yet' : Math.round(aBr)+' min a day', bars(ser('breast', s=>[s.breastMin]), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:aBr})); }
   const c = new Array(24).fill(0);
-  S.entries.filter(e=>isFeed(e)&&e.start>=t0-(trRange-1)*DAY).forEach(e=>c[new Date(e.start).getHours()]++);
+  S.entries.filter(e=>isFeed(e)&&e.start>=t0-(span-1)*DAY).forEach(e=>c[new Date(e.start).getHours()]++);
   h += card('Feeding clock', 'by hour of day', bars(c.map((v,i)=>({label:i%6===0?pad(i):'', vals:[v]})), {cols:['var(--feed)'], fmt:v=>Math.round(v)}));
-  h += `<p class="footnote">Today is shown faded. Averages and dashed lines leave today out.</p>`;
+  h += `<p class="footnote">Starts at the first day you logged. Averages count only full days that have that kind of entry — today (faded) is left out.</p>`;
   return h;
 }
 
@@ -956,7 +966,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-04 d';
+const APP_VERSION = '2026-12-04 e';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
