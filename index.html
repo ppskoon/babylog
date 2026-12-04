@@ -189,6 +189,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .pr-bar{height:8px;border-radius:4px;background:var(--sunken);margin:8px 0 6px;overflow:hidden}
 .pr-bar i{display:block;height:100%;border-radius:4px;background:var(--c);transition:width .6s var(--ease)}
 .pr-n{font-size:13px;color:var(--ink-2);line-height:1.35}
+.inl{color:var(--sleep);font-weight:600;font-size:inherit;padding:0}
 .pr-foot{font-size:12px;color:var(--ink-3);margin:14px 0 2px}
 .ribbon text{fill:var(--ink-3);font:500 10px var(--sans)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--ink-2);margin-top:10px}
@@ -556,7 +557,7 @@ function stopBreast(){
 }
 function discard(k, btn){
   if(!btn.dataset.armed){ btn.dataset.armed = 1; btn.textContent = 'Tap again to discard'; setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.armed; btn.textContent = 'Discard'; } }, 3000); return; }
-  delete S.active[k]; save(); render();
+  delete S.active[k]; save(); closeSheet(); render();
 }
 function startSleep(){ S.active.sleep = {start:Date.now()}; save(); buzz(); closeSheet(); if(view!=='today') go('today'); else render(); }
 function stopSleep(){ const sl = S.active.sleep; if(!sl) return; delete S.active.sleep; const e = addEntry('sleep',{}, sl.start, Date.now()); toast('Slept '+fmtDur(e.end-e.start), ()=>removeEntry(e.id), e.id); render(); }
@@ -579,7 +580,7 @@ function vToday(){
   const f24 = in24.filter(isFeed).length, dN = in24.filter(e=>e.type==='diaper').length;
   h += `<div class="glance glass">
     <div style="--c:var(--diaper)"><div class="k"><i></i>Since diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? esc(describe(ld).sub||'')+' · '+fmtTime(ld.start) : 'None yet'}</div></div>
-    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep for':'Awake for'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${sl?'fell asleep '+fmtTime(sl.start):(ls?'woke up '+fmtTime(ls.end):'No sleep logged')}</div></div>
+    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep for':'Awake for'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${sl?`fell asleep ${fmtTime(sl.start)} · <button class="inl" onclick="adjustStart('sleep')">change</button>`:(ls?'woke up '+fmtTime(ls.end):'No sleep logged')}</div></div>
     <div style="--c:var(--feed)"><div class="k"><i></i>Past 24h</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${dN} ${dN===1?'diaper':'diapers'}<br>${fmtDur(s24)} sleep</div></div>
   </div>`;
 
@@ -633,15 +634,6 @@ function hero(){
       <button class="adjust" onclick="adjustStart('feed')">Started at ${fmtTime(s)} · <u>change</u></button>
       <div class="controls" style="margin-top:22px"><button class="primary" onclick="stopFeed()">${ic('check')}Done</button></div>
       <button class="quiet" onclick="discard('feed',this)">Discard</button></section>`;
-  }
-  if(S.active.sleep){
-    const s = S.active.sleep.start;
-    return `<section class="hero glass" style="--c:var(--sleep);text-align:center"><div class="glow" style="right:auto;left:50%;margin-left:-140px"></div>
-      <div class="live"><i></i>Sleeping</div>
-      <div class="clock" data-clock="0" data-from="${s}"></div>
-      <button class="adjust" onclick="adjustStart('sleep')">Since ${fmtTime(s)}${dayStart(s)!==dayStart(Date.now())?' yesterday':''} · <u>change</u></button>
-      <div class="controls" style="margin-top:22px"><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div>
-      <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>`;
   }
   const lf = last(FEEDS);
   if(!lf) return `<section class="hero glass"><div class="eyebrow">Ready when you are</div><div class="hero-info"><div class="what" style="font-size:20px;margin-top:10px">Tap Start feed to time the first feed.</div><div class="detail" style="margin-top:6px">${IN_CLAUDE||SB_ON?'Syncs live with the other phone.':'Everything stays on this phone.'}</div></div></section>`;
@@ -966,7 +958,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-04 e';
+const APP_VERSION = '2026-12-04 f';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
@@ -1148,7 +1140,8 @@ function adjustStart(kind){
   tpClear(); const a = S.active[kind]; if(!a) return;
   sheet(`<h3>${kind==='sleep'?'When did she fall asleep?':'When did the feed start?'}</h3>
     ${tpHTML('s', a.start, {label: kind==='sleep'?'Fell asleep':'Started'})}
-    <div class="btnrow"><button class="btn" onclick="closeSheet()">Cancel</button><button class="btn main" onclick="saveAdjust('${kind}')">Save</button></div>`);
+    <div class="btnrow"><button class="btn" onclick="closeSheet()">Cancel</button><button class="btn main" onclick="saveAdjust('${kind}')">Save</button></div>
+    <button class="disclose" style="color:var(--health)" onclick="discard('${kind}',this)">Discard this timer</button>`);
   tpSync();
 }
 function saveAdjust(kind){
