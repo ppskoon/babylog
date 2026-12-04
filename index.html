@@ -180,6 +180,16 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
   background:var(--surface-2);color:var(--ink);box-shadow:0 0 0 .5px var(--hair),0 8px 20px -10px var(--shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:3}
 .rib-tip small{display:block;color:var(--ink-3);font-size:11.5px;margin-top:2px}
 .rib-hint{font-size:12px;color:var(--ink-3);margin-top:8px}
+.preds{padding:16px 18px 12px}
+.pr + .pr{margin-top:16px}
+.pr-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pr-l{font:600 16px/1.2 var(--display);letter-spacing:-.01em}
+.pr-v{font-size:14px;color:var(--ink-2);white-space:nowrap}
+.pr-v b{color:var(--c);font-weight:700;font-size:16px;margin-left:4px}
+.pr-bar{height:8px;border-radius:4px;background:var(--sunken);margin:8px 0 6px;overflow:hidden}
+.pr-bar i{display:block;height:100%;border-radius:4px;background:var(--c);transition:width .6s var(--ease)}
+.pr-n{font-size:13px;color:var(--ink-2);line-height:1.35}
+.pr-foot{font-size:12px;color:var(--ink-3);margin:14px 0 2px}
 .ribbon text{fill:var(--ink-3);font:500 10px var(--sans)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--ink-2);margin-top:10px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -587,6 +597,8 @@ function vToday(){
     <div class="legend"><span style="--c:var(--sleep)"><i></i>Sleep</span><span style="--c:var(--feed)"><i></i>Feed</span><span style="--c:var(--diaper)"><i></i>Diaper</span></div>
     <div class="rib-hint">Slide a finger along the timeline to see each moment · tap one to edit it, or an empty spot to add something there</div></div>`;
 
+  h += predictCard();
+
   const rec = sorted().slice(0,5);
   h += `<div class="sec"><h2>Recent</h2>${rec.length?`<button class="link" onclick="go('log')">See all</button>`:''}</div>
     <div class="glass list">${rec.length ? rec.map(e=>rowHTML(e)).join('') : '<div class="empty">Your first entry will appear here.</div>'}</div>`;
@@ -686,6 +698,57 @@ function ribDescribe(it, t){
     case 'sleepnow': return `<b>Asleep since ${fmtTime(it.t)}</b><small>${fmtDur(Date.now()-it.t)} so far</small>`;
     case 'feednow': return `<b>Feeding since ${fmtTime(it.t)}</b><small>${fmtDur(Date.now()-it.t)} so far</small>`;
   }
+}
+/* ───────── likely next: her own recent rhythm, blended with a newborn baseline ───────── */
+function erf(x){ const t = 1/(1+0.3275911*Math.abs(x)), y = 1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x); return x>=0 ? y : -y; }
+const lognCdf = (t, median, sigma) => t<=0 ? 0 : 0.5*(1+erf(Math.log(t/median)/(sigma*Math.SQRT2)));
+function gaps(starts, minGap, maxGap){ const a = starts.slice().sort((x,y)=>x-y), g = []; for(let i=1;i<a.length;i++){ const d = a[i]-a[i-1]; if(d>=minGap && d<=maxGap) g.push(d); } return g; }
+/* chance the next one has come by `elapsed`, from her own gaps (weighted more as data grows) and a newborn baseline */
+function chance(elapsed, own, median, sigma){
+  const n = own.length, w = n/(n+4);
+  const emp = n ? own.reduce((acc,g)=>acc+lognCdf(elapsed, g, .2), 0)/n : 0; /* each past gap, softened by ±20% */
+  return Math.min(0.99, Math.max(0.01, w*emp + (1-w)*lognCdf(elapsed, median, sigma)));
+}
+function eta(own, median, sigma){ for(let t=0;t<=12*HOUR;t+=5*MIN) if(chance(t, own, median, sigma)>=0.5) return t; return null; }
+const median = a => { if(!a.length) return 0; const b = a.slice().sort((x,y)=>x-y); return b[Math.floor(b.length/2)]; };
+function predictions(){
+  const now = Date.now(), since = now - 3*DAY;
+  const out = [];
+  /* hunger */
+  const fs = S.entries.filter(e=>isFeed(e) && e.start>since).map(e=>e.start), lf = last(FEEDS);
+  const fg = gaps(fs, 40*MIN, 8*HOUR);
+  if(S.active.feed || S.active.breast) out.push({k:'feed', label:'Hungry', p:null, note:'Feeding now'});
+  else if(lf){ const el = now-lf.start, p = chance(el, fg, 2.75*HOUR, .35), t = eta(fg, 2.75*HOUR, .35);
+    out.push({k:'feed', label:'Hungry', p, note: (fg.length>=3 ? `Feeds usually ${fmtDur(median(fg))} apart` : 'Newborns usually feed every 2–3 hours') + (t && p<0.5 ? ` · likely around ${fmtTime(lf.start+t)}` : '')}); }
+  else out.push({k:'feed', label:'Hungry', p:null, note:'Log a few feeds to see this'});
+  /* diaper: any change, and dirty separately */
+  const ds = S.entries.filter(e=>e.type==='diaper' && e.start>since), ld = last(['diaper']);
+  const dirty = ds.filter(e=>e.data.kind==='Dirty'||e.data.kind==='Both'), ldd = last(['diaper'], e=>e.data.kind==='Dirty'||e.data.kind==='Both');
+  if(ld){ const dg = gaps(ds.map(e=>e.start), 20*MIN, 8*HOUR), p = chance(now-ld.start, dg, 2.5*HOUR, .4);
+    const xg = gaps(dirty.map(e=>e.start), 30*MIN, 24*HOUR), pd = ldd ? chance(now-ldd.start, xg, 5*HOUR, .6) : null;
+    out.push({k:'diaper', label:'Diaper change', p, note: (dg.length>=3 ? `Changed about every ${fmtDur(median(dg))}` : 'Usually every 2–3 hours') + (pd!==null ? ` · dirty ${Math.round(pd*100)}%` : '')}); }
+  else out.push({k:'diaper', label:'Diaper change', p:null, note:'Log a few diapers to see this'});
+  /* sleep: awake windows, or how long she tends to sleep */
+  const sl = S.entries.filter(e=>e.type==='sleep' && e.end && e.start>since).sort((a,b)=>a.start-b.start);
+  const aw = []; for(let i=1;i<sl.length;i++){ const d = sl[i].start - sl[i-1].end; if(d>=5*MIN && d<=6*HOUR) aw.push(d); }
+  const durs = sl.map(e=>e.end-e.start).filter(d=>d>=10*MIN);
+  if(S.active.sleep){ const el = now-S.active.sleep.start, p = chance(el, durs, 2*HOUR, .5);
+    out.push({k:'sleep', label:'Waking up', p, note: durs.length>=3 ? `Her sleeps usually last ${fmtDur(median(durs))}` : 'Asleep now'}); }
+  else { const ls = last(['sleep'], e=>!!e.end);
+    if(ls){ const el = now-ls.end, p = chance(el, aw, 60*MIN, .45), t = eta(aw, 60*MIN, .45);
+      out.push({k:'sleep', label:'Sleepy', p, note: (aw.length>=3 ? `Usually awake ${fmtDur(median(aw))} before sleeping` : 'Newborns get tired after 45–90 min awake') + (t && p<0.5 ? ` · around ${fmtTime(ls.end+t)}` : '')}); }
+    else out.push({k:'sleep', label:'Sleepy', p:null, note:'Log a few sleeps to see this'}); }
+  return out;
+}
+function predictCard(){
+  const col = {feed:'feed', diaper:'diaper', sleep:'sleep'};
+  const word = p => p>=0.7 ? 'Likely' : p>=0.4 ? 'Getting close' : 'Not yet';
+  const rows = predictions().map(r=>`<div class="pr" style="--c:var(--${col[r.k]})">
+      <div class="pr-top"><span class="pr-l">${r.label}</span><span class="pr-v">${r.p===null ? '' : `${word(r.p)} <b>${Math.round(r.p*100)}%</b>`}</span></div>
+      <div class="pr-bar"><i style="width:${r.p===null?0:Math.round(r.p*100)}%"></i></div>
+      <div class="pr-n">${esc(r.note)}</div></div>`).join('');
+  return `<div class="sec"><h2>Likely now</h2></div><div class="card glass preds">${rows}
+    <p class="pr-foot">Estimated from her last 3 days of entries. Her cues always come first.</p></div>`;
 }
 function bindRibbon(){
   const svg = $('#rib'), card = $('#ribcard'); if(!svg || !card) return;
@@ -877,7 +940,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-04 b';
+const APP_VERSION = '2026-12-04 c';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
