@@ -133,6 +133,8 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 
 /* ───────────── Glance ───────────── */
 .glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;padding:4px 0}
+.sleepcard{padding-top:18px;padding-bottom:12px}
+.sleepcard .clock{margin:10px 0 4px}
 .glance.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sincefeed{margin:18px auto 0;padding-top:16px;border-top:.5px solid var(--hair);color:var(--feed)}
 .sincefeed .lab{font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase}
@@ -614,7 +616,7 @@ function vToday(){
   h += `<p class="note-line">${LINES[Math.floor(Date.now()/DAY) % LINES.length]}</p>`;
   return h;
 }
-function hero(){
+function hero(skipSleep){
   const b = S.active.breast;
   if(b){
     const cur = b.segs[b.segs.length-1], running = !b.paused;
@@ -632,15 +634,15 @@ function hero(){
         <button class="primary" onclick="stopBreast()">Done</button></div>
       <button class="quiet" onclick="discard('breast',this)">Discard</button></section>`;
   }
-  if(S.active.sleep){
-    const st = S.active.sleep.start, lfS = last(FEEDS);
-    return `<section class="hero glass" style="--c:var(--sleep);text-align:center"><div class="glow" style="right:auto;left:50%;margin-left:-140px"></div>
+  if(S.active.sleep && !skipSleep){
+    const st = S.active.sleep.start;
+    /* two cards: the live sleep timer, then the same feed card as when she's awake */
+    return `<section class="hero glass sleepcard" style="--c:var(--sleep);text-align:center"><div class="glow" style="right:auto;left:50%;margin-left:-140px"></div>
       <div class="live"><i></i>Sleeping</div>
       <div class="clock" data-clock="0" data-from="${st}"></div>
       <button class="adjust" onclick="adjustStart('sleep')">Since ${fmtTime(st)}${dayStart(st)!==dayStart(Date.now())?' yesterday':''} · <u>change</u></button>
-      <div class="sincefeed"><div class="lab">Since last feed</div><div class="big">${lfS?`<span data-since="${lfS.start}"></span>`:'—'}</div><div class="at">${lfS?'last feed at '+fmtTime(lfS.start):'No feed logged yet'}</div></div>
-      <div class="controls" style="margin-top:22px"><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div>
-      <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>`;
+      <div class="controls" style="margin-top:18px"><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div>
+      <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>` + hero(true);
   }
   if(S.active.feed){
     const s = S.active.feed.start;
@@ -974,7 +976,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-05 b';
+const APP_VERSION = '2026-12-05 c';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
