@@ -79,12 +79,12 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 /* ───────────── Hero ───────────── */
 .hero{padding:22px;margin-bottom:12px;overflow:hidden}
 .hero-row{display:flex;align-items:center;gap:20px}
-.ring{position:relative;width:144px;height:144px;flex:none}
+.ring{position:relative;width:168px;height:168px;flex:none}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .ring .track{stroke:var(--sunken)}
 .ring .arc{transition:stroke-dashoffset 1s linear}
 .ring .core{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .num{font:600 38px/1 var(--display);letter-spacing:-.035em}
+.ring .num{font:600 50px/1 var(--display);letter-spacing:-.04em}
 .ring .cap{font-size:12px;color:var(--ink-3);margin-top:6px;letter-spacing:.01em}
 .hero-info{flex:1;min-width:0}
 .hero-info .what{font:600 18px/1.25 var(--display);margin:8px 0 2px;letter-spacing:-.015em}
@@ -133,6 +133,11 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 
 /* ───────────── Glance ───────────── */
 .glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;padding:4px 0}
+.glance.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sincefeed{margin:18px auto 0;padding-top:16px;border-top:.5px solid var(--hair);color:var(--feed)}
+.sincefeed .lab{font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase}
+.sincefeed .big{font:600 52px/1.05 var(--display);letter-spacing:-.04em;color:var(--ink);margin:8px 0 4px}
+.sincefeed .at{font-size:14px;color:var(--ink-2)}
 .glance > div{padding:12px 14px}
 .glance > div + div{border-left:.5px solid var(--hair)}
 .glance .k{font-size:13px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
@@ -508,6 +513,7 @@ function render(){
 function live(){
   const now = Date.now();
   document.querySelectorAll('[data-since]').forEach(el=>el.innerHTML = durHTML(now-(+el.dataset.since)));
+  document.querySelectorAll('.ring .num[data-since]').forEach(el=>{ el.style.fontSize = (now-(+el.dataset.since)) >= 10*HOUR ? '40px' : ''; });
   document.querySelectorAll('[data-ago]').forEach(el=>el.textContent = ago(+el.dataset.ago));
   document.querySelectorAll('[data-ago-short]').forEach(el=>el.textContent = fmtDur(now-(+el.dataset.agoShort)));
   document.querySelectorAll('[data-clock]').forEach(el=>el.textContent = clockStr(+el.dataset.clock + (el.dataset.from ? now-(+el.dataset.from) : 0)));
@@ -578,10 +584,9 @@ function vToday(){
   const ld = last(['diaper']);
   const now = Date.now(), in24 = S.entries.filter(e=>e.start>now-DAY), s24 = overlap(sleepIntervals(), now-DAY, now);
   const f24 = in24.filter(isFeed).length, dN = in24.filter(e=>e.type==='diaper').length;
-  h += `<div class="glance glass">
+  h += `<div class="glance glass ${sl?'two':''}">
     <div style="--c:var(--diaper)"><div class="k"><i></i>Since diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? esc(describe(ld).sub||'')+' · '+fmtTime(ld.start) : 'None yet'}</div></div>
-    ${sl ? (()=>{ const lfS = last(FEEDS); return `<div style="--c:var(--feed)"><div class="k"><i></i>Since feed</div><div class="v">${lfS?`<span data-since="${lfS.start}"></span>`:'—'}</div><div class="d">${lfS?'last feed '+fmtTime(lfS.start):'None yet'}</div></div>`; })()
-      : `<div style="--c:var(--sleep)"><div class="k"><i></i>Awake for</div><div class="v">${ls?`<span data-since="${ls.end}"></span>`:'—'}</div><div class="d">${ls?'woke up '+fmtTime(ls.end):'No sleep logged'}</div></div>`}
+    ${sl ? '' : `<div style="--c:var(--sleep)"><div class="k"><i></i>Awake for</div><div class="v">${ls?`<span data-since="${ls.end}"></span>`:'—'}</div><div class="d">${ls?'woke up '+fmtTime(ls.end):'No sleep logged'}</div></div>`}
     <div style="--c:var(--feed)"><div class="k"><i></i>Past 24h</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${dN} ${dN===1?'diaper':'diapers'}<br>${fmtDur(s24)} sleep</div></div>
   </div>`;
 
@@ -633,6 +638,7 @@ function hero(){
       <div class="live"><i></i>Sleeping</div>
       <div class="clock" data-clock="0" data-from="${st}"></div>
       <button class="adjust" onclick="adjustStart('sleep')">Since ${fmtTime(st)}${dayStart(st)!==dayStart(Date.now())?' yesterday':''} · <u>change</u></button>
+      <div class="sincefeed"><div class="lab">Since last feed</div><div class="big">${lfS?`<span data-since="${lfS.start}"></span>`:'—'}</div><div class="at">${lfS?'last feed at '+fmtTime(lfS.start):'No feed logged yet'}</div></div>
       <div class="controls" style="margin-top:22px"><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div>
       <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>`;
   }
@@ -968,7 +974,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-05 a';
+const APP_VERSION = '2026-12-05 b';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
