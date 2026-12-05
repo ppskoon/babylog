@@ -176,8 +176,8 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .rib-span{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--sunken)}
 .rib-span button{padding:6px 10px;border-radius:8px;font:500 12.5px/1 var(--sans);color:var(--ink-2)}
 .rib-span button.on{background:var(--surface-2);color:var(--ink);box-shadow:0 1px 4px -2px var(--shadow)}
-.rib-tip{position:absolute;top:6px;transform:translateX(-50%);pointer-events:none;padding:7px 10px;border-radius:12px;font:500 13px/1.25 var(--sans);white-space:nowrap;
-  background:var(--surface-2);color:var(--ink);box-shadow:0 0 0 .5px var(--hair),0 8px 20px -10px var(--shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:3}
+.rib-tip{position:absolute;z-index:6;top:6px;transform:translateX(-50%);pointer-events:none;padding:7px 10px;border-radius:12px;font:500 13px/1.25 var(--sans);white-space:nowrap;
+  background:var(--bg2);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 10px 24px -8px var(--shadow);z-index:3}
 .rib-tip small{display:block;color:var(--ink-3);font-size:11.5px;margin-top:2px}
 .rib-hint{font-size:12px;color:var(--ink-3);margin-top:8px}
 .preds{padding:16px 18px 12px}
@@ -204,7 +204,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .filters .chip{flex:none}
 
 /* ───────────── Nav ───────────── */
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:5;display:flex;padding:5px;border-radius:999px;width:min(86vw,360px)}
+nav,nav.glass{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:5;display:flex;padding:5px;border-radius:999px;width:min(86vw,360px)}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border-radius:999px;font:500 10.5px/1 var(--sans);color:var(--ink-3)}
 nav button.on{color:var(--ink);background:var(--surface-2);box-shadow:0 1px 0 var(--rim) inset,0 2px 8px -4px var(--shadow)}
 
@@ -580,7 +580,8 @@ function vToday(){
   const f24 = in24.filter(isFeed).length, dN = in24.filter(e=>e.type==='diaper').length;
   h += `<div class="glance glass">
     <div style="--c:var(--diaper)"><div class="k"><i></i>Since diaper</div><div class="v">${ld?`<span data-since="${ld.start}"></span>`:'—'}</div><div class="d">${ld? esc(describe(ld).sub||'')+' · '+fmtTime(ld.start) : 'None yet'}</div></div>
-    <div style="--c:var(--sleep)"><div class="k"><i></i>${sl?'Asleep for':'Awake for'}</div><div class="v">${sl?`<span data-since="${sl.start}"></span>`:(ls?`<span data-since="${ls.end}"></span>`:'—')}</div><div class="d">${sl?`fell asleep ${fmtTime(sl.start)} · <button class="inl" onclick="adjustStart('sleep')">change</button>`:(ls?'woke up '+fmtTime(ls.end):'No sleep logged')}</div></div>
+    ${sl ? (()=>{ const lfS = last(FEEDS); return `<div style="--c:var(--feed)"><div class="k"><i></i>Since feed</div><div class="v">${lfS?`<span data-since="${lfS.start}"></span>`:'—'}</div><div class="d">${lfS?'last feed '+fmtTime(lfS.start):'None yet'}</div></div>`; })()
+      : `<div style="--c:var(--sleep)"><div class="k"><i></i>Awake for</div><div class="v">${ls?`<span data-since="${ls.end}"></span>`:'—'}</div><div class="d">${ls?'woke up '+fmtTime(ls.end):'No sleep logged'}</div></div>`}
     <div style="--c:var(--feed)"><div class="k"><i></i>Past 24h</div><div class="v">${f24}<span class="u">${f24===1?'feed':'feeds'}</span></div><div class="d">${dN} ${dN===1?'diaper':'diapers'}<br>${fmtDur(s24)} sleep</div></div>
   </div>`;
 
@@ -626,6 +627,15 @@ function hero(){
         <button class="primary" onclick="stopBreast()">Done</button></div>
       <button class="quiet" onclick="discard('breast',this)">Discard</button></section>`;
   }
+  if(S.active.sleep){
+    const st = S.active.sleep.start, lfS = last(FEEDS);
+    return `<section class="hero glass" style="--c:var(--sleep);text-align:center"><div class="glow" style="right:auto;left:50%;margin-left:-140px"></div>
+      <div class="live"><i></i>Sleeping</div>
+      <div class="clock" data-clock="0" data-from="${st}"></div>
+      <button class="adjust" onclick="adjustStart('sleep')">Since ${fmtTime(st)}${dayStart(st)!==dayStart(Date.now())?' yesterday':''} · <u>change</u></button>
+      <div class="controls" style="margin-top:22px"><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div>
+      <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>`;
+  }
   if(S.active.feed){
     const s = S.active.feed.start;
     return `<section class="hero glass" style="--c:var(--feed);text-align:center"><div class="glow" style="right:auto;left:50%;margin-left:-140px"></div>
@@ -656,7 +666,7 @@ function ribbon(hours){
   let g = '';
   for(let d = dayStart(t0); d < now; d += DAY){ const a = Math.max(t0, d-3*HOUR), b = Math.min(now, d+7*HOUR); if(b>a) g += `<rect x="${X(a)}" y="2" width="${X(b)-X(a)}" height="54" rx="10" fill="var(--sunken)"/>`; }
   const step = hours<=12 ? 3*HOUR : hours<=24 ? 6*HOUR : DAY, ticks = [];
-  for(let t = Math.ceil(t0/step)*step; t < now - step*0.25; t += step) ticks.push(t);
+  for(let t = Math.ceil(t0/step)*step; t < now - step*0.4; t += step) ticks.push(t);
   ticks.forEach(t=>{ const x = X(t); g += `<line x1="${x}" x2="${x}" y1="6" y2="52" stroke="var(--hair)"/><text x="${x}" y="70" text-anchor="middle">${hours>24 ? new Date(t).toLocaleDateString(undefined,{weekday:'short'}) : fmtTime(t)}</text>`; });
   g += `<text x="${W-2}" y="70" text-anchor="end">Now</text>`;
   S.entries.forEach(e=>{ if(e.type==='sleep' && e.end && e.end>t0){ const a = Math.max(e.start,t0);
@@ -769,7 +779,7 @@ function bindRibbon(){
     tip.innerHTML = ribDescribe(p.it, p.t);
     const cr = card.getBoundingClientRect(), sr = svg.getBoundingClientRect(), px = sr.left - cr.left + cx*sr.width/RIB.W;
     const w = tip.offsetWidth, left = Math.min(cr.width - w/2 - 6, Math.max(w/2 + 6, px));
-    tip.style.left = left+'px'; tip.style.top = (sr.bottom - cr.top - 8)+'px';
+    tip.style.left = left+'px'; tip.style.top = (sr.top - cr.top - tip.offsetHeight - 14)+'px';
     if(p.it !== lastIt){ lastIt = p.it; if(p.it) buzz(); }
     return p; };
   const hide = () => { ribActive = false; const cur = $('#rib-cur'); if(cur) cur.style.display = 'none'; if(tip){ tip.remove(); tip = null; } lastIt = null; };
@@ -958,7 +968,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-04 f';
+const APP_VERSION = '2026-12-05 a';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
