@@ -77,14 +77,14 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .sp{flex:1}
 
 /* ───────────── Hero ───────────── */
-.hero{padding:22px;margin-bottom:12px;overflow:hidden}
+.hero{padding:18px 20px;margin-bottom:10px;overflow:hidden}
 .hero-row{display:flex;align-items:center;gap:20px}
-.ring{position:relative;width:168px;height:168px;flex:none}
+.ring{position:relative;width:146px;height:146px;flex:none}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .ring .track{stroke:var(--sunken)}
 .ring .arc{transition:stroke-dashoffset 1s linear}
 .ring .core{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .num{font:600 50px/1 var(--display);letter-spacing:-.04em}
+.ring .num{font:600 46px/1 var(--display);letter-spacing:-.04em}
 .ring .cap{font-size:12px;color:var(--ink-3);margin-top:6px;letter-spacing:.01em}
 .hero-info{flex:1;min-width:0}
 .hero-info .what{font:600 18px/1.25 var(--display);margin:8px 0 2px;letter-spacing:-.015em}
@@ -92,7 +92,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .tag{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:7px 12px 7px 10px;border-radius:999px;font:600 13px/1 var(--sans);
   color:var(--c,var(--feed));background:color-mix(in srgb,var(--c,var(--feed)) 12%,transparent)}
 .tag .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
-.foot{display:flex;align-items:center;gap:8px;margin-top:18px;padding-top:14px;border-top:.5px solid var(--hair);font-size:13px;color:var(--ink-2)}
+.foot{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:.5px solid var(--hair);font-size:13px;color:var(--ink-2)}
 
 /* active timers */
 .live{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--c)}
@@ -133,8 +133,11 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 
 /* ───────────── Glance ───────────── */
 .glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;padding:4px 0}
-.sleepcard{padding-top:18px;padding-bottom:12px}
-.sleepcard .clock{margin:10px 0 4px}
+.sleepcard{padding-top:16px;padding-bottom:16px}
+.sleepcard .clock{font-size:60px;margin:8px 0 2px}
+.sleepcard .controls{margin-top:12px!important}
+.sleepcard .primary{height:50px}
+.sleepcard .discardbtn{height:50px;padding:0 18px;border-radius:999px;font:500 15px/1 var(--sans);color:var(--ink-2);background:var(--sunken)}
 .glance.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sincefeed{margin:18px auto 0;padding-top:16px;border-top:.5px solid var(--hair);color:var(--feed)}
 .sincefeed .lab{font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase}
@@ -641,8 +644,7 @@ function hero(skipSleep){
       <div class="live"><i></i>Sleeping</div>
       <div class="clock" data-clock="0" data-from="${st}"></div>
       <button class="adjust" onclick="adjustStart('sleep')">Since ${fmtTime(st)}${dayStart(st)!==dayStart(Date.now())?' yesterday':''} · <u>change</u></button>
-      <div class="controls" style="margin-top:18px"><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div>
-      <button class="quiet" onclick="discard('sleep',this)">Discard</button></section>` + hero(true);
+      <div class="controls"><button class="discardbtn" onclick="discard('sleep',this)">Discard</button><button class="primary" onclick="stopSleep()">${ic('sun')}She’s awake</button></div></section>` + hero(true);
   }
   if(S.active.feed){
     const s = S.active.feed.start;
@@ -976,7 +978,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-05 c';
+const APP_VERSION = '2026-12-05 d';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
