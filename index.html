@@ -204,6 +204,12 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .doc dt{color:var(--ink-3);white-space:nowrap}
 .doc dd{margin:0;color:var(--ink)}
 .tr-card{margin-bottom:12px;position:relative}
+.vgrid{display:grid;gap:8px 6px;align-items:center;margin-top:12px}
+.vh{font-size:11.5px;color:var(--ink-3);text-align:center;line-height:1.25}
+.vn{font-size:14px;padding-right:6px;white-space:nowrap}
+.vt{height:34px;border-radius:10px;background:var(--sunken);display:grid;place-items:center;color:var(--on-accent)}
+.vt.on{background:var(--grow)}
+.vt svg.i{width:16px;height:16px;stroke-width:2.6}
 .tr-note{font-size:12.5px;color:var(--ink-3);margin:8px 0 0;line-height:1.4}
 svg.chart.touch{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
 .ch-tip{white-space:normal;width:max-content;max-width:260px;text-align:left}
@@ -989,6 +995,21 @@ function doctorSummary(days){
   const nDays = full.filter(x=>x.has.feed||x.has.diaper||x.has.sleep).length;
   return {lines, nDays};
 }
+function suppGrid(){
+  const names = S.settings.supps||[]; if(!names.length) return '';
+  const t0 = dayStart(Date.now()), ds = []; for(let i=6;i>=0;i--) ds.push(t0-i*DAY);
+  const has = (n, d) => S.entries.some(e=>e.type==='supp' && e.data.name===n && e.start>=d && e.start<d+DAY);
+  return `<div class="card glass tr-card"><div class="chart-h"><b>Vitamins</b><span>tap a day to tick or untick</span></div>
+    <div class="vgrid" style="grid-template-columns:auto repeat(7,1fr)">
+      <span></span>${ds.map(d=>`<span class="vh">${new Date(d).toLocaleDateString(undefined,{weekday:'narrow'})}<br>${new Date(d).getDate()}</span>`).join('')}
+      ${names.map(n=>`<span class="vn">${esc(n)}</span>${ds.map(d=>`<button class="vt ${has(n,d)?'on':''}" aria-pressed="${has(n,d)}" aria-label="${esc(n)} ${dayLabel(d)}" onclick="toggleSuppDay(${esc(JSON.stringify(n))},${d})">${has(n,d)?ic('check'):''}</button>`).join('')}`).join('')}
+    </div></div>`;
+}
+function toggleSuppDay(n, d){
+  const g = S.entries.find(e=>e.type==='supp' && e.data.name===n && e.start>=d && e.start<d+DAY);
+  if(g) removeEntry(g.id); else { const t = d===dayStart(Date.now()) ? Date.now() : d + 9*HOUR; addEntry('supp', {name:n}, Math.min(t, Date.now())); }
+  buzz(); render();
+}
 function shareSummary(){
   const days = trendDays(trRange), sum = doctorSummary(days);
   const txt = `${S.baby.name||'Baby'} — summary for the doctor (${days.length} days to ${shortDate(Date.now())})\n` + sum.lines.map(l=>`${l.k}: ${l.v}`).join('\n') + `\n\nAverages over full days with entries; logged in Baby Log.`;
@@ -1016,6 +1037,7 @@ function vTrends(){
     <dl>${sum.lines.map(l=>`<dt>${esc(l.k)}</dt><dd>${esc(l.v)}</dd>`).join('')}</dl>
     <button class="btn main small" style="width:100%;margin-top:12px" onclick="shareSummary()">Share summary</button></div>
     <p class="hint" style="margin:10px 6px 4px">Touch any bar or point to see that day’s numbers.</p>`;
+  h += suppGrid();
   const w = growthPoints();
   if(w.length>=2) h += card('Weight', `${w[w.length-1].kg.toFixed(3)} kg · ${shortDate(w[w.length-1].t)}`, weightChart(w), '', 'Each dot is a weighing — touch it for grams per day since the one before.');
   else h += card('Weight', w.length ? `${w[0].kg.toFixed(3)} kg · ${shortDate(w[0].t)}` : 'not logged yet', '', '', 'Add a second weight (More → Log weight) to see her growth per day.');
@@ -1106,7 +1128,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-08 b';
+const APP_VERSION = '2026-12-08 c';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
@@ -1239,7 +1261,7 @@ function moreSheet(at){
     <button class="btn" style="width:100%;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--grow)" onclick="weightSheet()">${ic('ruler')}Log weight</button>
     <button class="btn" style="width:100%;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--sleep)" onclick="${sl?'stopSleep();closeSheet()':'startSleep()'}">${ic(sl?'sun':'moon')}${sl?'She’s awake — stop sleep timer':'Start sleep timer'}</button>
     ${S.settings.supps.length ? `<div class="supps" style="justify-content:center;margin-bottom:18px">${S.settings.supps.map(n=>{ const g = S.entries.find(e=>e.type==='supp'&&e.data.name===n&&e.start>=t0);
-      return `<button class="supp glass ${g?'on':''}" onclick="toggleSupp(${esc(JSON.stringify(n))},this)" aria-pressed="${!!g}"><span class="box">${g?ic('check'):''}</span>${esc(n)}</button>`; }).join('')}</div>` : ''}`;
+      return `<button class="supp glass ${g?'on':''}" onclick="toggleSupp(${esc(JSON.stringify(n))},this)" aria-pressed="${!!g}"><span class="box">${g?ic('check'):''}</span>${esc(n)}</button>`; }).join('')}<button class="link" style="font-size:13px" onclick="closeSheet();go('trends')">Earlier days →</button></div>` : ''}`;
   sheet(`<h3>${at ? 'Add at '+fmtTime(at)+(dayStart(at)!==dayStart(Date.now())?' · '+dayLabel(at):'') : 'More tracking'}</h3>${top}
     <div class="grid4">${list.map(t=>`<button onclick="editSheet(null,'${t}',null${atArg})"><span class="badge-ic" style="--c:var(--${T[t].col})">${ic(T[t].icon)}</span>${T[t].name}</button>`).join('')}</div>`);
 }
