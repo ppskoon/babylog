@@ -200,6 +200,14 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 .pr-bar i{display:block;height:100%;border-radius:4px;background:var(--c);transition:width .6s var(--ease)}
 .pr-n{font-size:13px;color:var(--ink-2);line-height:1.35}
 .inl{color:var(--sleep);font-weight:600;font-size:inherit;padding:0}
+.doc dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;margin:12px 0 0;font-size:14.5px;line-height:1.35}
+.doc dt{color:var(--ink-3);white-space:nowrap}
+.doc dd{margin:0;color:var(--ink)}
+.tr-card{margin-bottom:12px;position:relative}
+.tr-note{font-size:12.5px;color:var(--ink-3);margin:8px 0 0;line-height:1.4}
+svg.chart.touch{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.ch-tip{white-space:normal;width:max-content;max-width:260px;text-align:left}
+.ch-tip small{white-space:normal}
 .pr-foot{font-size:12px;color:var(--ink-3);margin:14px 0 2px}
 .ribbon text{fill:var(--ink-3);font:500 10px var(--sans)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--ink-2);margin-top:10px}
@@ -514,7 +522,7 @@ function render(){
   const v = {today:vToday, log:vLog, trends:vTrends, health:vHealth, settings:vSettings}[view];
   ribActive = false;
   $('#app').innerHTML = (storageOK ? '' : `<div class="notice glass">${ic('warn')}<span>This browser isn’t saving. Open the app from your home screen so nothing is lost.</span></div>`) + v();
-  live(); bindRibbon();
+  live(); bindRibbon(); bindCharts();
 }
 function live(){
   const now = Date.now();
@@ -576,7 +584,20 @@ function stopSleep(){ const sl = S.active.sleep; if(!sl) return; delete S.active
 function startFeed(){ if(S.active.feed) return; S.active.feed = {start:Date.now()}; save(); buzz(); closeSheet(); if(view!=='today') go('today'); else render(); }
 function stopFeed(){ const f = S.active.feed; if(!f) return; const now = Date.now(), dur = now-f.start; delete S.active.feed;
   if(dur < 20000){ save(); toast('Under 20 seconds — not saved'); render(); return; }
-  const e = addEntry('feed',{mins:Math.max(1,Math.round(dur/MIN))}, f.start, now); toast('Feed saved · '+fmtDur(dur), ()=>removeEntry(e.id), e.id); render(); }
+  const e = addEntry('feed',{mins:Math.max(1,Math.round(dur/MIN))}, f.start, now); render(); amountSheet(e.id, dur); }
+/* after a feed: how much did she drink? (one tap, or skip) */
+function amountSheet(id, dur){
+  const prev = S.entries.filter(x=>isFeed(x) && x.id!==id && +x.data.ml>0).sort((a,b)=>b.start-a.start)[0];
+  qml = prev ? +prev.data.ml : 60;
+  sheet(`<h3>How much did she drink?</h3><p class="sheet-sub">Feed saved${dur?' · '+fmtDur(dur):''}. The amount helps the doctor see ml per day.</p>
+    <div class="stepper"><button class="round" onclick="setMl(qml-10)" aria-label="10 ml less">${ic('minus')}</button>
+      <div class="val"><span id="q-mlv">${qml}</span><span class="u">ml</span></div>
+      <button class="round" onclick="setMl(qml+10)" aria-label="10 ml more">${ic('plus')}</button></div>
+    <div class="presets">${[30,60,90,120,150].map(v=>`<button class="${v===qml?'on':''}" onclick="setMl(${v})">${v}</button>`).join('')}</div>
+    <div class="btnrow"><button class="btn" onclick="closeSheet()">Skip</button><button class="btn main" onclick="saveAmount('${id}')">Save</button></div>`);
+}
+function saveAmount(id){ const e = S.entries.find(x=>x.id===id); if(!e) return closeSheet();
+  e.data = Object.assign({}, e.data, {ml:qml}); save(); closeSheet(); toast('Feed · '+qml+' ml', null, id); render(); }
 
 /* ───────── Today ───────── */
 function vToday(){
@@ -860,60 +881,166 @@ function vLog(){
 
 /* ───────── Trends ───────── */
 let trRange = 7;
+/* ───────── charts you can touch: each bar/point carries its own explanation ───────── */
+const CH = {};
+let chN = 0;
 function bars(series, opt){
-  const W = 320, H = 132, pl = 4, pr = 28, pb = 20, pt = 8, n = series.length;
+  const W = 320, H = 140, pl = 4, pr = 30, pb = 20, pt = 8, n = series.length;
   const tot = series.map(s=>s.vals.reduce((a,b)=>a+b,0));
   const max = Math.max(opt.min||1, ...tot)*1.15, ih = H-pb-pt, bw = (W-pl-pr)/n, Y = v => H-pb-ih*v/max;
+  const id = 'ch'+(++chN);
   let g = '';
-  [0, max/2].forEach(v=>{ g += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)"/><text x="${W-pr+6}" y="${Y(v)+3}">${opt.fmt(v)}</text>`; });
-  series.forEach((s,i)=>{ const w = Math.min(18, bw*.58), x = pl+i*bw+(bw-w)/2; let y = H-pb;
+  [0, max/2].forEach(v=>{ g += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)"/><text x="${W-pr+5}" y="${Y(v)+3}">${opt.fmt(v)}</text>`; });
+  if(opt.ref){ const y = Y(opt.ref); if(y>pt) g += `<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--grow)" stroke-dasharray="1 3" stroke-width="1.4" stroke-linecap="round"/>`; }
+  series.forEach((s,i)=>{ const w = Math.min(22, bw*.62), x = pl+i*bw+(bw-w)/2; let y = H-pb;
     s.vals.forEach((v,j)=>{ const hh = ih*v/max; if(hh<=0) return; y -= hh;
       const top = j===s.vals.length-1 || s.vals.slice(j+1).every(z=>!z);
       const r = Math.min(5, w/2, hh);
       g += top ? `<path d="M${x},${y+hh} V${y+r} Q${x},${y} ${x+r},${y} H${x+w-r} Q${x+w},${y} ${x+w},${y+r} V${y+hh} Z" fill="${opt.cols[j]}" ${s.today?'opacity=".4"':''}/>`
                : `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${opt.cols[j]}" ${s.today?'opacity=".4"':''}/>`; });
+    if(s.empty) g += `<circle cx="${x+w/2}" cy="${H-pb-3}" r="1.6" fill="var(--ink-3)"/>`;
     if(s.label!=='') g += `<text x="${x+w/2}" y="${H-5}" text-anchor="middle">${s.label}</text>`; });
-  if(opt.avg){ const y = Y(opt.avg); g += `<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--ink-2)" stroke-dasharray="3 4" stroke-width="1"/><text x="${W-pr+6}" y="${y+3}" style="fill:var(--ink-2)">avg</text>`; }
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+  if(opt.avg){ const y = Y(opt.avg); g += `<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--ink-2)" stroke-dasharray="3 4" stroke-width="1"/><text x="${W-pr+5}" y="${y+3}" style="fill:var(--ink-2)">avg</text>`; }
+  g += `<rect class="ch-hl" x="0" y="${pt-4}" width="${bw}" height="${ih+4}" rx="6" fill="var(--ink)" opacity="0" style="display:none"/>`;
+  CH[id] = {kind:'bars', W, pl, bw, n, tips: series.map(s=>s.tip||'')};
+  return `<svg class="chart touch" data-ch="${id}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function weightChart(pts){
+  if(pts.length<2) return '';
+  const W = 320, H = 150, pl = 4, pr = 36, pb = 20, pt = 12, xs = pts.map(p=>p.t), ys = pts.map(p=>p.kg);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys), pad_ = (hi-lo)*.2 || .2;
+  const y0 = lo-pad_, y1 = hi+pad_, X = x => pl+8+(W-pl-pr-16)*(x-x0)/(x1-x0||1), Y = y => H-pb-(H-pb-pt)*(y-y0)/(y1-y0);
+  const id = 'ch'+(++chN);
+  let g = `<defs><linearGradient id="gf${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--grow)" stop-opacity=".22"/><stop offset="1" stop-color="var(--grow)" stop-opacity="0"/></linearGradient></defs>`;
+  [y0+(y1-y0)*.25, y0+(y1-y0)*.75].forEach(v=>{ g += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)"/><text x="${W-pr+5}" y="${Y(v)+3}">${v.toFixed(2)}</text>`; });
+  const P = pts.map(p=>[X(p.t),Y(p.kg)]);
+  let path = `M${P[0][0]},${P[0][1]}`; for(let i=1;i<P.length;i++) path += ` L${P[i][0]},${P[i][1]}`;
+  g += `<path d="${path} L${P[P.length-1][0]},${H-pb} L${P[0][0]},${H-pb} Z" fill="url(#gf${id})"/><path d="${path}" fill="none" stroke="var(--grow)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  P.forEach(p=>{ g += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--grow)"/>`; });
+  [x0,x1].forEach((x,i)=>{ g += `<text x="${X(x)}" y="${H-4}" text-anchor="${i?'end':'start'}">${shortDate(x)}</text>`; });
+  g += `<circle class="ch-dot" r="9" fill="none" stroke="var(--grow)" stroke-width="2" style="display:none"/>`;
+  CH[id] = {kind:'points', W, xs:P.map(p=>p[0]), ys:P.map(p=>p[1]), tips: pts.map((p,i)=>{ const prev = pts[i-1], first = pts[0];
+    const perDay = prev ? (p.kg-prev.kg)*1000/((p.t-prev.t)/DAY) : null;
+    return `<b>${p.kg.toFixed(3)} kg · ${shortDate(p.t)}</b>${prev ? `<small>${perDay>=0?'+':''}${Math.round(perDay)} g/day since ${shortDate(prev.t)} (${(p.kg-prev.kg)>=0?'+':''}${Math.round((p.kg-prev.kg)*1000)} g)</small>` : '<small>first measurement</small>'}${i>0 && i===pts.length-1 && pts.length>2 ? `<small>${((p.kg-first.kg)>=0?'+':'')+Math.round((p.kg-first.kg)*1000)} g since ${shortDate(first.t)}</small>` : ''}${p.note?`<small>${esc(p.note)}</small>`:''}`; })};
+  return `<svg class="chart touch" data-ch="${id}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function bindCharts(){
+  document.querySelectorAll('svg.chart.touch').forEach(svg=>{
+    const c = CH[svg.dataset.ch]; if(!c) return; const card = svg.closest('.card'); let tip = null, down = false;
+    const pick = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX-r.left)*c.W/r.width;
+      if(c.kind==='bars'){ const i = Math.max(0, Math.min(c.n-1, Math.floor((x-c.pl)/c.bw))); return {i, cx: c.pl+i*c.bw}; }
+      let bi = 0, bd = 1e9; c.xs.forEach((px,i)=>{ const d = Math.abs(px-x); if(d<bd){ bd = d; bi = i; } }); return {i:bi, cx:c.xs[bi]}; };
+    const show = ev => { const p = pick(ev); if(!c.tips[p.i]) return hide();
+      if(c.kind==='bars'){ const hl = svg.querySelector('.ch-hl'); hl.style.display = ''; hl.setAttribute('x', p.cx); hl.setAttribute('opacity', '.07'); }
+      else { const d = svg.querySelector('.ch-dot'); d.style.display = ''; d.setAttribute('cx', c.xs[p.i]); d.setAttribute('cy', c.ys[p.i]); }
+      if(!tip){ tip = document.createElement('div'); tip.className = 'rib-tip ch-tip'; card.appendChild(tip); }
+      if(tip.dataset.i !== String(p.i)){ tip.dataset.i = p.i; tip.innerHTML = c.tips[p.i]; buzz(); }
+      const cr = card.getBoundingClientRect(), sr = svg.getBoundingClientRect(), px = sr.left-cr.left + (c.kind==='bars' ? (p.cx+c.bw/2) : c.xs[p.i])*sr.width/c.W;
+      const w = tip.offsetWidth; tip.style.left = Math.min(cr.width-w/2-6, Math.max(w/2+6, px))+'px'; tip.style.top = (sr.top-cr.top - tip.offsetHeight - 10)+'px'; };
+    const hide = () => { const hl = svg.querySelector('.ch-hl'); if(hl) hl.style.display = 'none'; const d = svg.querySelector('.ch-dot'); if(d) d.style.display = 'none'; if(tip){ tip.remove(); tip = null; } };
+    svg.addEventListener('pointerdown', ev=>{ down = true; show(ev); try{ svg.setPointerCapture(ev.pointerId); }catch(e){} });
+    svg.addEventListener('pointermove', ev=>{ if(down || ev.pointerType==='mouse') show(ev); });
+    svg.addEventListener('pointerup', ev=>{ down = false; if(ev.pointerType!=='mouse') setTimeout(()=>{ if(!down) hide(); }, 2500); });
+    svg.addEventListener('pointerleave', ev=>{ if(ev.pointerType==='mouse') hide(); });
+    svg.addEventListener('pointercancel', ()=>{ down = false; hide(); });
+  });
+}
+/* ───────── per-day figures for the doctor ───────── */
+function dayDetail(d0){
+  const d1 = d0+DAY, es = S.entries.filter(e=>e.start>=d0 && e.start<d1), s = dayStats(d0);
+  const feeds = es.filter(isFeed).sort((a,b)=>a.start-b.start);
+  const allFeeds = S.entries.filter(isFeed).map(e=>e.start).sort((a,b)=>a-b);
+  let maxGap = 0; for(let i=1;i<allFeeds.length;i++){ if(allFeeds[i-1]>=d0 && allFeeds[i-1]<d1) maxGap = Math.max(maxGap, allFeeds[i]-allFeeds[i-1]); }
+  const withMl = feeds.filter(e=>+e.data.ml>0 && e.type!=='bottle'), bottles = es.filter(e=>e.type==='bottle' && +e.data.ml>0);
+  const ml = withMl.reduce((a,e)=>a+(+e.data.ml),0) + bottles.reduce((a,e)=>a+(+e.data.ml),0), mlN = withMl.length + bottles.length;
+  const feedMins = feeds.reduce((a,e)=>a+(+e.data.mins||0),0);
+  const dia = es.filter(e=>e.type==='diaper'), both = dia.filter(e=>e.data.kind==='Both').length;
+  const temps = es.filter(e=>e.type==='temp' && +e.data.c).map(e=>+e.data.c);
+  return Object.assign(s, {d0, ml, mlN, feedMins, maxGap, both, maxTemp: temps.length?Math.max(...temps):null, meds: es.filter(e=>e.type==='med').length,
+    supps: es.filter(e=>e.type==='supp').map(e=>e.data.name),
+    has:{feed: feeds.length>0, ml: mlN>0, sleep: es.some(e=>e.type==='sleep'), diaper: dia.length>0}});
+}
+function growthPoints(){ return S.entries.filter(e=>e.type==='growth' && +e.data.weight).sort((a,b)=>a.start-b.start).map(e=>({t:e.start, kg:+e.data.weight, note:e.data.note||''})); }
+function doctorSummary(days){
+  const full = days.filter(x=>!x.today), F = k => full.filter(x=>x.has[k]);
+  const avg = (k, f) => { const ds = F(k); return ds.length ? ds.reduce((a,x)=>a+f(x),0)/ds.length : null; };
+  const range = (k, f) => { const v = F(k).map(f); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
+  const w = growthPoints(), lw = w[w.length-1], pw = w[w.length-2], fw = w[0];
+  const lines = [];
+  const birth = S.baby.birth ? new Date(S.baby.birth+'T00:00') : null;
+  lines.push({k:'Age', v: ageText().replace(' old','') + (birth ? ` (born ${birth.toLocaleDateString(undefined,{day:'numeric',month:'short'})})` : '')});
+  if(lw){ let v = `${lw.kg.toFixed(3)} kg on ${shortDate(lw.t)}`;
+    if(pw){ const gd = (lw.kg-pw.kg)*1000/((lw.t-pw.t)/DAY); v += ` · ${gd>=0?'+':''}${Math.round(gd)} g/day since ${shortDate(pw.t)}`; }
+    if(fw && fw!==lw && fw!==pw) v += ` · ${((lw.kg-fw.kg)>=0?'+':'')}${Math.round((lw.kg-fw.kg)*1000)} g since ${shortDate(fw.t)}`;
+    lines.push({k:'Weight', v}); }
+  const aF = avg('feed', x=>x.feeds), rF = range('feed', x=>x.feeds);
+  if(aF!==null) lines.push({k:'Feeds', v:`${aF.toFixed(1)} a day (${rF[0]}–${rF[1]})`});
+  const aMl = avg('ml', x=>x.ml), perFeed = (()=>{ const ds = F('ml'); const n = ds.reduce((a,x)=>a+x.mlN,0); return n ? ds.reduce((a,x)=>a+x.ml,0)/n : null; })();
+  if(aMl!==null) lines.push({k:'Milk', v:`${Math.round(aMl)} ml a day · ${Math.round(perFeed)} ml per feed${F('ml').length<F('feed').length?` (amounts on ${F('ml').length} of ${F('feed').length} days)`:''}`});
+  const aG = avg('feed', x=>x.maxGap); if(aG) lines.push({k:'Longest gap', v:`${fmtDur(aG)} between feeds on average`});
+  const aT = avg('diaper', x=>x.diapers), aW = avg('diaper', x=>x.wet), aD = avg('diaper', x=>x.dirty);
+  if(aT!==null) lines.push({k:'Diapers', v:`${aT.toFixed(1)} a day · ${aW.toFixed(1)} wet · ${aD.toFixed(1)} dirty`});
+  const aS = avg('sleep', x=>x.sleep), aL = avg('sleep', x=>x.longest);
+  if(aS!==null) lines.push({k:'Sleep', v:`${fmtDur(aS)} a day · longest stretch ${fmtDur(aL)}`});
+  const temps = days.filter(x=>x.maxTemp!==null).map(x=>x.maxTemp);
+  lines.push({k:'Temperature', v: temps.length ? `highest ${Math.max(...temps).toFixed(1)} °C` : 'none measured'});
+  const medN = days.reduce((a,x)=>a+x.meds,0); if(medN) lines.push({k:'Medicine', v:`${medN}× given`});
+  (S.settings.supps||[]).forEach(n=>{ const ok = days.filter(x=>x.supps.includes(n)).length; lines.push({k:n, v:`given on ${ok} of ${days.length} days`}); });
+  const nDays = full.filter(x=>x.has.feed||x.has.diaper||x.has.sleep).length;
+  return {lines, nDays};
+}
+function shareSummary(){
+  const days = trendDays(trRange), sum = doctorSummary(days);
+  const txt = `${S.baby.name||'Baby'} — summary for the doctor (${days.length} days to ${shortDate(Date.now())})\n` + sum.lines.map(l=>`${l.k}: ${l.v}`).join('\n') + `\n\nAverages over full days with entries; logged in Baby Log.`;
+  if(navigator.share){ navigator.share({title:'Baby Log summary', text:txt}).catch(()=>{}); return; }
+  try{ navigator.clipboard.writeText(txt).then(()=>toast('Summary copied'), ()=>toast('Could not copy')); }catch(e){ toast('Could not copy'); }
+}
+function trendDays(range){
+  const t0 = dayStart(Date.now()), first = S.entries.length ? dayStart(Math.min(...S.entries.map(e=>e.start))) : t0;
+  const span = Math.max(1, Math.min(range, Math.round((t0-first)/DAY)+1)), days = [];
+  for(let i=span-1;i>=0;i--){ const d = t0-i*DAY, dt = new Date(d), x = dayDetail(d);
+    x.label = span<=7 ? dt.toLocaleDateString(undefined,{weekday:'narrow'}) : (i%Math.ceil(span/7)===0 ? dt.getDate() : ''); x.today = i===0; days.push(x); }
+  return days;
 }
 function vTrends(){
-  const t0 = dayStart(Date.now()), days = [];
-  /* start at the first day anything was logged; skip empty days in every average */
-  const first = S.entries.length ? dayStart(Math.min(...S.entries.map(e=>e.start))) : t0;
-  const span = Math.max(1, Math.min(trRange, Math.round((t0-first)/DAY)+1));
-  for(let i=span-1;i>=0;i--){ const d = t0-i*DAY, dt = new Date(d), es = S.entries.filter(e=>e.start>=d && e.start<d+DAY);
-    days.push({label: span<=7 ? dt.toLocaleDateString(undefined,{weekday:'narrow'}) : (i%Math.ceil(span/7)===0 ? dt.getDate() : ''), today:i===0, s:dayStats(d),
-      has:{feed: es.some(isFeed), sleep: es.some(e=>e.type==='sleep'), diaper: es.some(e=>e.type==='diaper'), bottle: es.some(e=>e.type==='bottle'||e.type==='pump'), breast: es.some(e=>e.type==='breast')}}); }
-  const full = days.filter(x=>!x.today);
-  /* average over completed days that have that kind of data */
-  const avgOf = (k, f) => { const ds = full.filter(x=>x.has[k]); return ds.length ? ds.reduce((a,x)=>a+f(x.s),0)/ds.length : null; };
-  const nOf = k => full.filter(x=>x.has[k]).length;
-  const num = (v, dp) => v===null ? '—' : v.toFixed(dp);
-  const over = k => { const n = nOf(k); return n ? `${n} ${n===1?'day':'days'}` : 'no full day yet'; };
-  const ser = (k, f) => days.map(x=>({label:x.label, today:x.today, vals: x.has[k] ? f(x.s) : f(x.s).map(()=>0)}));
-  const card = (title, sub, svg, legend) => `<div class="card glass" style="margin-bottom:12px"><div class="chart-h"><b>${title}</b><span>${sub}</span></div>${svg}${legend||''}</div>`;
-  const aT = avgOf('diaper', s=>s.diapers), aF = avgOf('feed', s=>s.feeds), aS = avgOf('sleep', s=>s.sleep), aW = avgOf('diaper', s=>s.wet), aD = avgOf('diaper', s=>s.dirty), aL = avgOf('sleep', s=>s.longest);
-  let h = `<header class="head"><div><div class="eyebrow">Patterns</div><h1 class="title">Trends</h1></div></header>
-    <div class="seg wide">${[7,14,30].map(r=>`<button class="${trRange===r?'on':''}" onclick="trRange=${r};render()">${r} days</button>`).join('')}</div>
-    <div class="kpis glass"><div style="--c:var(--feed)"><div class="v">${num(aF,1)}</div><div class="k">Feeds a day</div></div>
-      <div style="--c:var(--sleep)"><div class="v">${aS===null?'—':durHTML(aS)}</div><div class="k">Sleep a day</div></div>
-      <div style="--c:var(--diaper)"><div class="v">${num(aT,1)}</div><div class="k">Diapers a day${aT===null?'':`<br>${aW.toFixed(1)} wet<br>${aD.toFixed(1)} dirty`}</div></div></div>`;
-  h += card('Feeds', `per day · avg over ${over('feed')}`, bars(ser('feed', s=>[s.feeds]), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:aF}));
-  h += card('Sleep', `hours per day · avg over ${over('sleep')}`, bars(ser('sleep', s=>[s.sleep/HOUR]), {cols:['var(--sleep)'], fmt:v=>Math.round(v)+'h', avg:aS===null?null:aS/HOUR}));
-  h += card('Longest stretch', aL===null ? 'no full day yet' : fmtDur(aL)+' on average', bars(ser('sleep', s=>[s.longest/HOUR]), {cols:['var(--sleep)'], fmt:v=>v.toFixed(1)+'h', avg:aL===null?null:aL/HOUR}));
-  h += card('Diapers', aT===null ? 'no full day yet' : `${aT.toFixed(1)} a day · ${aW.toFixed(1)} wet · ${aD.toFixed(1)} dirty`, bars(ser('diaper', s=>[s.wet,s.dirty]), {cols:['var(--diaper)','var(--dirty)'], fmt:v=>Math.round(v)}),
-    `<div class="legend"><span style="--c:var(--diaper)"><i></i>Wet</span><span style="--c:var(--dirty)"><i></i>Dirty</span></div>`);
-  if(days.some(x=>x.has.bottle)){ const aB = avgOf('bottle', s=>s.ml); h += card('Bottle & pumped', aB===null ? 'no full day yet' : Math.round(aB)+' ml bottle a day', bars(ser('bottle', s=>[s.ml,s.pumped]), {cols:['var(--feed)','var(--grow)'], fmt:v=>Math.round(v)}),
-    `<div class="legend"><span style="--c:var(--feed)"><i></i>Bottle</span><span style="--c:var(--grow)"><i></i>Pumped</span></div>`); }
-  if(days.some(x=>x.has.breast)){ const aBr = avgOf('breast', s=>s.breastMin); h += card('Breastfeeding', aBr===null ? 'no full day yet' : Math.round(aBr)+' min a day', bars(ser('breast', s=>[s.breastMin]), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:aBr})); }
-  const c = new Array(24).fill(0);
-  S.entries.filter(e=>isFeed(e)&&e.start>=t0-(span-1)*DAY).forEach(e=>c[new Date(e.start).getHours()]++);
-  h += card('Feeding clock', 'by hour of day', bars(c.map((v,i)=>({label:i%6===0?pad(i):'', vals:[v]})), {cols:['var(--feed)'], fmt:v=>Math.round(v)}));
-  h += `<p class="footnote">Starts at the first day you logged. Averages count only full days that have that kind of entry — today (faded) is left out.</p>`;
+  chN = 0; for(const k in CH) delete CH[k];
+  const days = trendDays(trRange), sum = doctorSummary(days), full = days.filter(x=>!x.today);
+  const avgOf = (k, f) => { const ds = full.filter(x=>x.has[k]); return ds.length ? ds.reduce((a,x)=>a+f(x),0)/ds.length : null; };
+  const dayName = x => (x.today ? 'Today (so far)' : dayLabel(x.d0));
+  const tipDay = (x, body) => `<b>${dayName(x)}</b>${body}`;
+  const ser = (k, f, tip) => days.map(x=>({label:x.label, today:x.today, empty:!x.has[k], vals: x.has[k] ? f(x) : f(x).map(()=>0), tip: tipDay(x, x.has[k] ? tip(x) : '<small>nothing logged</small>')}));
+  const card = (title, sub, svg, legend, note) => `<div class="card glass tr-card"><div class="chart-h"><b>${title}</b><span>${sub}</span></div>${svg}${legend||''}${note?`<p class="tr-note">${note}</p>`:''}</div>`;
+  let h = `<header class="head"><div><div class="eyebrow">For the doctor</div><h1 class="title">Trends</h1></div></header>
+    <div class="seg wide">${[7,14,30].map(r=>`<button class="${trRange===r?'on':''}" onclick="trRange=${r};render()">${r} days</button>`).join('')}</div>`;
+  h += `<div class="card glass doc"><div class="chart-h"><b>Summary</b><span>${sum.nDays ? `averages over ${sum.nDays} full ${sum.nDays===1?'day':'days'}` : 'no full day yet'}</span></div>
+    <dl>${sum.lines.map(l=>`<dt>${esc(l.k)}</dt><dd>${esc(l.v)}</dd>`).join('')}</dl>
+    <button class="btn main small" style="width:100%;margin-top:12px" onclick="shareSummary()">Share summary</button></div>
+    <p class="hint" style="margin:10px 6px 4px">Touch any bar or point to see that day’s numbers.</p>`;
+  const w = growthPoints();
+  if(w.length>=2) h += card('Weight', `${w[w.length-1].kg.toFixed(3)} kg · ${shortDate(w[w.length-1].t)}`, weightChart(w), '', 'Each dot is a weighing — touch it for grams per day since the one before.');
+  else h += card('Weight', w.length ? `${w[0].kg.toFixed(3)} kg · ${shortDate(w[0].t)}` : 'not logged yet', '', '', 'Add a second weight (More → Log weight) to see her growth per day.');
+  const aF = avgOf('feed', x=>x.feeds);
+  h += card('Feeds per day', aF===null ? 'no full day yet' : `avg ${aF.toFixed(1)}`, bars(ser('feed', x=>[x.feeds], x=>`<small>${x.feeds} feeds${x.feedMins?` · ${x.feedMins} min feeding`:''}${x.ml?` · ${x.ml} ml`:''}</small><small>longest gap ${fmtDur(x.maxGap)}</small>`), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:aF}));
+  const aMl = avgOf('ml', x=>x.ml);
+  h += card('Milk per day', aMl===null ? 'add ml to feeds to see this' : `avg ${Math.round(aMl)} ml`, bars(ser('ml', x=>[x.ml], x=>`<small>${x.ml} ml in ${x.mlN} ${x.mlN===1?'feed':'feeds'} · ${Math.round(x.ml/x.mlN)} ml per feed</small>${x.mlN<x.feeds?`<small>${x.feeds-x.mlN} feeds without an amount</small>`:''}`), {cols:['var(--feed)'], fmt:v=>Math.round(v), avg:aMl, min:100}),
+    '', 'Only feeds with an amount count. After each feed the app now asks how much she drank.');
+  const aG = avgOf('feed', x=>x.maxGap);
+  h += card('Longest gap between feeds', aG===null ? 'no full day yet' : `avg ${fmtDur(aG)}`, bars(ser('feed', x=>[x.maxGap/HOUR], x=>`<small>longest gap ${fmtDur(x.maxGap)}</small>`), {cols:['var(--feed)'], fmt:v=>v.toFixed(1)+'h', avg:aG===null?null:aG/HOUR}));
+  const aT = avgOf('diaper', x=>x.diapers), aW = avgOf('diaper', x=>x.wet), aD = avgOf('diaper', x=>x.dirty);
+  h += card('Diapers per day', aT===null ? 'no full day yet' : `avg ${aT.toFixed(1)} · ${aW.toFixed(1)} wet · ${aD.toFixed(1)} dirty`,
+    bars(ser('diaper', x=>[x.diapers-(x.dirty), x.dirty], x=>`<small>${x.diapers} changes · ${x.wet} wet · ${x.dirty} dirty${x.both?` (${x.both} both)`:''}</small>`), {cols:['var(--diaper)','var(--dirty)'], fmt:v=>Math.round(v), ref:6}),
+    `<div class="legend"><span style="--c:var(--diaper)"><i></i>Wet only</span><span style="--c:var(--dirty)"><i></i>With poo</span><span style="--c:var(--grow)"><i></i>6 wet (general guide)</span></div>`);
+  const aS = avgOf('sleep', x=>x.sleep), aL = avgOf('sleep', x=>x.longest);
+  h += card('Sleep per day', aS===null ? 'no full day yet' : `avg ${fmtDur(aS)} · longest ${fmtDur(aL)}`, bars(ser('sleep', x=>[x.sleep/HOUR], x=>`<small>${fmtDur(x.sleep)} asleep · longest stretch ${fmtDur(x.longest)}</small>`), {cols:['var(--sleep)'], fmt:v=>Math.round(v)+'h', avg:aS===null?null:aS/HOUR}),
+    '', 'Only days where sleep was logged count.');
+  const c = new Array(24).fill(0), t0 = days[0].d0;
+  S.entries.filter(e=>isFeed(e)&&e.start>=t0).forEach(e=>c[new Date(e.start).getHours()]++);
+  h += card('Feeding clock', `when she fed, ${days.length} days`, bars(c.map((v,i)=>({label:i%6===0?pad(i):'', vals:[v], tip:`<b>${pad(i)}:00–${pad((i+1)%24)}:00</b><small>${v} ${v===1?'feed':'feeds'} in ${days.length} days</small>`})), {cols:['var(--feed)'], fmt:v=>Math.round(v)}));
+  const temps = S.entries.filter(e=>e.type==='temp' && e.start>=t0).sort((a,b)=>b.start-a.start);
+  if(temps.length) h += card('Temperature', `${temps.length} measured`, `<div class="list inner">${temps.slice(0,8).map(e=>rowHTML(e,true)).join('')}</div>`);
+  h += `<p class="footnote">Starts at the first day you logged. Averages use only full days with that kind of entry; today is faded and left out. Guides shown are general, not targets — your doctor knows best.</p>`;
   return h;
 }
-
-/* ───────── Health ───────── */
 function lineChart(pts){
   if(pts.length<2) return '';
   const W = 320, H = 140, pl = 4, pr = 34, pb = 20, pt = 10, xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
@@ -979,7 +1106,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-05 e';
+const APP_VERSION = '2026-12-08 b';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
