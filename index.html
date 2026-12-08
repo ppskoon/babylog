@@ -385,8 +385,8 @@ const fmtTime = ts => { const d = new Date(ts); return pad(d.getHours())+':'+pad
 function dayStart(ts){ const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
 function dayKey(ts){ const d = new Date(ts); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
 function dayLabel(ts){ const diff = Math.round((dayStart(Date.now())-dayStart(ts))/DAY);
-  if(diff===0) return 'Today'; if(diff===1) return 'Yesterday'; return new Date(ts).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}); }
-const shortDate = ts => new Date(ts).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+  if(diff===0) return LANG==='es'?'Hoy':'Today'; if(diff===1) return LANG==='es'?'Ayer':'Yesterday'; return new Date(ts).toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long'}); }
+const shortDate = ts => new Date(ts).toLocaleDateString(LOC(),{day:'numeric',month:'short'});
 function toInput(ts){ const d = new Date(ts); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); }
 function fromInput(v){ const t = new Date(v).getTime(); return isNaN(t) ? null : t; }
 function buzz(){ try{ navigator.vibrate && navigator.vibrate(8); }catch(e){} }
@@ -405,6 +405,141 @@ function ageText(){
 function isNight(){ const m = S.settings.nightMode; if(m==='on') return true; if(m==='off') return false; const h = new Date().getHours(); return h >= 21 || h < 7; }
 function greeting(){ const h = new Date().getHours(); return h<5?'Night feed':h<12?'Good morning':h<18?'Good afternoon':h<22?'Good evening':'Night feed'; }
 const LINES = ['You’re doing beautifully.','One feed at a time.','Rest when she rests.','Small moments, held carefully.','Tired is normal. You’ve got this.','Drink some water, too.','Every day you know her a little better.'];
+
+/* ───────── language: English / Español (per phone) ───────── */
+let LANG = (()=>{ try{ const v = localStorage.getItem('babylog.lang'); if(v) return v; }catch(e){} return /^es/i.test(navigator.language||'') ? 'es' : 'en'; })();
+const LOC = () => LANG==='es' ? 'es-ES' : undefined;
+function setLang(l){ LANG = l; try{ localStorage.setItem('babylog.lang', l); }catch(e){} document.documentElement.lang = l; location.reload(); }
+const ES = {
+'Today':'Hoy','Yesterday':'Ayer','Log':'Registro','Trends':'Tendencias','Health':'Salud','Settings':'Ajustes','Back':'Atrás',
+'Good morning':'Buenos días','Good afternoon':'Buenas tardes','Good evening':'Buenas noches','Night feed':'Toma de noche','Baby':'Bebé',
+'Add her details in settings':'Añade sus datos en Ajustes','Born today':'Nacida hoy',
+'Synced':'Sincronizado','Synced — up to date':'Sincronizado, al día','Saved on this phone':'Guardado en este móvil','Not signed in — tap to sign in':'Sin sesión: toca para entrar',
+'Connecting to sync…':'Conectando…','Connecting…':'Conectando…','Sync storage full':'Almacenamiento lleno','Sync stopped — reopen the app':'Sincronización detenida: vuelve a abrir la app',
+'Not syncing — no permission to save':'Sin sincronizar: sin permiso para guardar','Not syncing — saved on this device only':'Sin sincronizar: solo en este dispositivo',
+'Ready when you are':'Cuando quieras','Tap Start feed to time the first feed.':'Toca Empezar toma para cronometrar la primera toma.',
+'Syncs live with the other phone.':'Se sincroniza al momento con el otro móvil.','Everything stays on this phone.':'Todo se queda en este móvil.',
+'since last feed':'desde la última toma','Feed':'Toma','Feeding':'Tomando','Sleeping':'Durmiendo','change':'cambiar','Done':'Hecho','Discard':'Descartar',
+'She’s awake':'Se ha despertado','Around her usual feeding time':'Cerca de su hora habitual de toma','Her rhythm will show here after a few feeds':'Su ritmo aparecerá aquí tras unas tomas',
+'Since diaper':'Desde pañal','Awake for':'Despierta','Past 24h':'Últimas 24 h','None yet':'Aún nada','No sleep logged':'Sin sueño registrado',
+'Start feed':'Empezar toma','Stop feed':'Parar toma','Diaper':'Pañal','Start sleep':'A dormir','Woke up':'Se despertó',
+'More: weight, bottle, health…':'Más: peso, biberón, salud…','More tracking':'Más registros',
+'Last 24 hours':'Últimas 24 horas','Last 12 hours':'Últimas 12 horas','Last 3 days':'Últimos 3 días','3d':'3d','Sleep':'Sueño',
+'Slide a finger along the timeline to see each moment · tap one to edit it, or an empty spot to add something there':'Desliza el dedo por la línea para ver cada momento · toca uno para editarlo, o un hueco para añadir algo ahí',
+'Likely now':'Probable ahora','Hungry':'Hambre','Diaper change':'Cambio de pañal','Sleepy':'Sueño','Waking up':'Despertar','Feeding now':'Tomando ahora',
+'Likely':'Probable','Getting close':'Se acerca','Not yet':'Todavía no','Log a few feeds to see this':'Registra unas tomas para ver esto','Log a few diapers to see this':'Registra unos pañales para ver esto','Log a few sleeps to see this':'Registra unos sueños para ver esto',
+'Estimated from her last 4 days, comparing with the same time of day. Her cues always come first.':'Estimado con sus últimos 4 días, comparando con la misma hora. Sus señales siempre van primero.',
+'Newborns usually feed every 2–3 hours':'Los recién nacidos suelen comer cada 2–3 horas','At night newborns often go 3–4 hours':'De noche suelen aguantar 3–4 horas',
+'Usually every 2–3 hours':'Normalmente cada 2–3 horas','Newborns get tired after 45–90 min awake':'Se cansan tras 45–90 min despiertos','Night sleeps are often longer':'De noche suele dormir más','Asleep now':'Dormida ahora',
+'Recent':'Reciente','See all':'Ver todo','Your first entry will appear here.':'Tu primer registro aparecerá aquí.',
+'It’s been over a week since your last backup. Tap to make one.':'Hace más de una semana de tu última copia. Toca para hacer una.',
+'You’re doing beautifully.':'Lo estás haciendo genial.','One feed at a time.':'Toma a toma.','Rest when she rests.':'Descansa cuando ella descanse.','Small moments, held carefully.':'Pequeños momentos, con cuidado.',
+'Tired is normal. You’ve got this.':'Estar cansado es normal. Puedes con ello.','Drink some water, too.':'Bebe agua tú también.','Every day you know her a little better.':'Cada día la conoces un poco mejor.',
+'History':'Historial','All':'Todo','Feeds':'Tomas','Diapers':'Pañales','Other':'Otros','Forgot something? Tap the moment on a day’s timeline to add it there.':'¿Se te olvidó algo? Toca el momento en la línea del día para añadirlo.',
+'Nothing logged — tap the timeline to add.':'Nada registrado: toca la línea para añadir.','Show earlier days':'Ver días anteriores',
+'For the doctor':'Para el pediatra','Summary':'Resumen','Age':'Edad','Weight':'Peso','Milk':'Leche','Longest gap':'Intervalo más largo','Temperature':'Temperatura','Medicine':'Medicamento',
+'none measured':'sin medir','Share summary':'Compartir resumen','Touch any bar or point to see that day’s numbers.':'Toca cualquier barra o punto para ver los datos de ese día.',
+'Vitamins':'Vitaminas','tap a day to tick or untick':'toca un día para marcar o desmarcar','Vitamin D':'Vitamina D','Vitamin K':'Vitamina K',
+'Each dot is a weighing — touch it for grams per day since the one before.':'Cada punto es un pesaje: tócalo para ver gramos por día desde el anterior.',
+'Add a second weight (More → Log weight) to see her growth per day.':'Añade un segundo peso (Más → Registrar peso) para ver su crecimiento diario.','not logged yet':'aún sin registrar',
+'Feeds per day':'Tomas por día','Milk per day':'Leche por día','add ml to feeds to see this':'añade ml a las tomas para ver esto',
+'Only feeds with an amount count. After each feed the app now asks how much she drank.':'Solo cuentan las tomas con cantidad. Tras cada toma la app pregunta cuánto ha bebido.',
+'Longest gap between feeds':'Intervalo más largo entre tomas','Diapers per day':'Pañales por día','Wet only':'Solo pis','With poo':'Con caca','6 wet (general guide)':'6 mojados (guía general)',
+'Sleep per day':'Sueño por día','Only days where sleep was logged count.':'Solo cuentan los días con sueño registrado.','Feeding clock':'Reloj de tomas','no full day yet':'aún ningún día completo',
+'Starts at the first day you logged. Averages use only full days with that kind of entry; today is faded and left out. Guides shown are general, not targets — your doctor knows best.':'Empieza el primer día registrado. Las medias usan solo días completos con ese tipo de registro; hoy aparece atenuado y no cuenta. Las guías son generales, no objetivos: tu pediatra sabe más.',
+'avg':'med.','nothing logged':'nada registrado','first measurement':'primera medición','Today (so far)':'Hoy (hasta ahora)',
+'Growth & care':'Crecimiento y cuidados','Growth':'Crecimiento','Add':'Añadir','Temperature & medicine':'Temperatura y medicamentos','Visits & vaccinations':'Visitas y vacunas','Milestones':'Hitos','Notes':'Notas',
+'Nothing logged — hopefully it stays that way.':'Nada registrado. Ojalá siga así.','Consultatiebureau visits and vaccinations live here.':'Aquí van las visitas al pediatra y las vacunas.','Her firsts will be kept here.':'Aquí se guardan sus primeras veces.',
+'Questions for the doctor, small moments.':'Preguntas para el pediatra, pequeños momentos.','Add measurements from the consultatiebureau to see her curve.':'Añade medidas del pediatra para ver su curva.',
+'Date':'Fecha','Length':'Longitud','Head':'Cabeza',
+'Name':'Nombre','Birth date':'Fecha de nacimiento','Daily':'Diario','“Daily” are supplements to tick off each day, separated by commas.':'«Diario» son suplementos para marcar cada día, separados por comas.',
+'Night mode':'Modo noche','Automatic':'Automático','Always':'Siempre','Off':'Apagado','Automatic dims the screen to warm, low light from 21:00 to 07:00 — kind to tired eyes and to a sleeping baby.':'Automático atenúa la pantalla con luz cálida de 21:00 a 07:00: mejor para ojos cansados y para un bebé dormido.',
+'Your data':'Tus datos','Export backup':'Exportar copia','Export as spreadsheet (CSV)':'Exportar como hoja de cálculo (CSV)','Send to the other phone (AirDrop)':'Enviar al otro móvil (AirDrop)','Restore from backup':'Restaurar copia',
+'Sync':'Sincronización','Sign in to sync with the other phone.':'Inicia sesión para sincronizar con el otro móvil.','Email':'Correo','Password':'Contraseña','Create account':'Crear cuenta','Sign in':'Entrar','Forgot password?':'¿Olvidaste la contraseña?',
+'Sync now':'Sincronizar ahora','Sign out':'Cerrar sesión','Install':'Instalar','Add to Home Screen':'Añadir a pantalla de inicio','Check for app update':'Buscar actualización','Delete all data':'Borrar todos los datos',
+'Language':'Idioma','On iPhone, open this page in Safari, tap Share, then':'En iPhone, abre esta página en Safari, toca Compartir y luego','. It then opens full-screen, works offline and keeps your data safest.':'. Así se abre a pantalla completa, funciona sin conexión y guarda mejor tus datos.',
+'Add':'Añadir','Add at':'Añadir a las','Everything beyond the quick buttons. For something that already happened, pick it and set the time on the next screen.':'Todo lo que no está en los botones rápidos. Para algo que ya pasó, elígelo y pon la hora en la siguiente pantalla.',
+'Log weight':'Registrar peso','Start sleep timer':'Empezar temporizador de sueño','She’s awake — stop sleep timer':'Se ha despertado: parar temporizador','Earlier days →':'Días anteriores →',
+'Bottle':'Biberón','Breastfeed':'Pecho','Solids':'Sólidos','Pumping':'Extracción','Check-up':'Revisión','Vaccination':'Vacuna','Milestone':'Hito','Supplement':'Suplemento','Note':'Nota',
+'Add feed':'Añadir toma','Add bottle':'Añadir biberón','Add breastfeed':'Añadir pecho','Add solids':'Añadir sólidos','Add pumping':'Añadir extracción','Add sleep':'Añadir sueño','Add diaper':'Añadir pañal','Add growth':'Añadir crecimiento',
+'Add temperature':'Añadir temperatura','Add medicine':'Añadir medicamento','Add vaccination':'Añadir vacuna','Add check-up':'Añadir revisión','Add milestone':'Añadir hito','Add supplement':'Añadir suplemento','Add note':'Añadir nota',
+'Time':'Hora','Started':'Empezó','Fell asleep':'Se durmió','Woke up':'Se despertó','Earlier…':'Antes…','Now':'Ahora','In the future':'En el futuro','next day':'día siguiente',
+'Still asleep — keep the timer running':'Sigue dormida: mantener el temporizador','Cancel':'Cancelar','Save':'Guardar','Delete':'Borrar','Tap again':'Toca otra vez','Skip':'Omitir',
+'Duration (minutes, optional)':'Duración (minutos, opcional)','Amount (ml, optional)':'Cantidad (ml, opcional)','Amount (ml)':'Cantidad (ml)','Amount':'Cantidad','Contents':'Contenido','Breast milk':'Leche materna','Formula':'Fórmula',
+'Left (minutes)':'Izquierdo (minutos)','Right (minutes)':'Derecho (minutos)','Ended on':'Terminó en','Food':'Alimento','How it went':'Qué tal fue','Loved it':'Le encantó','Okay':'Bien','Not today':'Hoy no','Possible reaction (rash, vomiting…)':'Posible reacción (sarpullido, vómito…)',
+'Side':'Lado','Both':'Ambos','Where':'Dónde','Cot':'Cuna','Pram':'Cochecito','Carrier':'Portabebés','Contact':'En brazos','Car':'Coche','Type':'Tipo','Wet':'Pis','Dirty':'Caca','Dry':'Seco','Wet + dirty':'Pis + caca',
+'Note (colour, rash…)':'Nota (color, irritación…)','Colour, rash, cream…':'Color, irritación, crema…','Weight (kg)':'Peso (kg)','Length (cm)':'Longitud (cm)','Head (cm)':'Cabeza (cm)','Where measured':'Dónde se midió',
+'Temperature (°C)':'Temperatura (°C)','Dose (as on label or prescription)':'Dosis (según prospecto o receta)','Vaccine(s)':'Vacuna(s)','Where / how it went':'Dónde / qué tal fue','Visit (e.g. consultatiebureau)':'Visita (p. ej. pediatra)','Notes / advice':'Notas / consejos',
+'Earlier time or a note':'Otra hora o una nota','How much did she drink?':'¿Cuánto ha bebido?','When did she fall asleep?':'¿Cuándo se durmió?','When did the feed start?':'¿Cuándo empezó la toma?','Discard this timer':'Descartar este temporizador',
+'Tap again to discard':'Toca otra vez para descartar','Tap again — deletes on every synced phone':'Toca otra vez: se borra en todos los móviles','Choose a new password':'Elige una contraseña nueva','New password (8+ characters)':'Contraseña nueva (8+ caracteres)',
+'In progress':'En curso','Undo':'Deshacer','Edit':'Editar','Updated':'Actualizado','Deleted':'Borrado','Copied':'Copiado','Summary copied':'Resumen copiado','Saved':'Guardado',
+'That time is in the future':'Esa hora es futura','Please set a time':'Pon una hora','Enter a weight in kg':'Introduce un peso en kg','Under 20 seconds — not saved':'Menos de 20 segundos: no guardado','Milestone saved — what a moment':'Hito guardado: ¡qué momento!',
+'First smile':'Primera sonrisa','Holds head up':'Sostiene la cabeza','Laughs':'Se ríe','Rolls over':'Se da la vuelta','First tooth':'Primer diente','Sits unaided':'Se sienta sola','First solid food':'Primera comida sólida','Crawls':'Gatea','Pulls to stand':'Se pone de pie','Waves':'Dice adiós','First word':'Primera palabra','First steps':'Primeros pasos',
+'Add a past entry':'Añadir registro pasado','Pick a date':'Elegir fecha','10 ml less':'10 ml menos','10 ml more':'10 ml más','Sleep, feeds and diapers over the last 24 hours':'Sueño, tomas y pañales en las últimas 24 horas',
+'Feed saved':'Toma guardada','feeds':'tomas','feed':'toma','diapers':'pañales','diaper':'pañal','day':'día','days':'días','Version':'Versión',
+'English':'English','Español':'Español'
+};
+/* phrases inside longer, generated lines: applied in order */
+const ES_RX = [
+  [/^(.+) ago$/, 'hace $1'], [/^just now$/, 'ahora mismo'], [/^Slept (.+)$/, 'Durmió $1'],
+  [/^(\d+) weeks?, (\d+) days? old$/, (m,w,d)=>`${w} ${w==='1'?'semana':'semanas'} y ${d} ${d==='1'?'día':'días'}`],
+  [/^(\d+) weeks?(?: old)?$/, (m,w)=>`${w} ${w==='1'?'semana':'semanas'}`], [/^(\d+) days? old$/, (m,d)=>`${d} ${d==='1'?'día':'días'}`],
+  [/^(\d+) months?, (\d+) days? old$/, (m,a,d)=>`${a} ${a==='1'?'mes':'meses'} y ${d} ${d==='1'?'día':'días'}`], [/^(\d+) months? old$/, (m,a)=>`${a} ${a==='1'?'mes':'meses'}`],
+  [/^Arriving in (\d+) days?$/, 'Llega en $1 días'],
+  [/ weeks? \(born /, m=>m.includes('weeks')?' semanas (nació el ':' semana (nació el '], [/ weeks?, (\d+) days? \(born /, ' semanas y $1 días (nació el '],
+  [/^Last (feed|diaper) · /, (m,k)=>k==='feed'?'Última toma · ':'Último pañal · '], [/^Since (\d\d:\d\d)( yesterday)? ·$/, (m,t,y)=>`Desde las ${t}${y?' de ayer':''} ·`], [/^Started at (\d\d:\d\d) ·$/, 'Empezó a las $1 ·'],
+  [/^(Wet \+ dirty|Wet|Dirty|Dry|Both) · /, (m,k)=>({'Wet + dirty':'Pis + caca',Wet:'Pis',Dirty:'Caca',Dry:'Seco',Both:'Pis + caca'}[k])+' · '],
+  [/ yesterday · $/, ' ayer · '], [/^woke up /, 'despertó a las '], [/^fell asleep /, 'se durmió a las '], [/^last feed at /, 'última toma a las '], [/^last feed /, 'última toma '],
+  [/^Feeding roughly every (.+) over the last day$/, 'Come más o menos cada $1 en el último día'],
+  [/^Add at (\d\d:\d\d)/, 'Añadir a las $1'], [/^Feed saved · (.+?)\. The amount helps the doctor see ml per day\.$/, 'Toma guardada · $1. La cantidad ayuda al pediatra a ver los ml por día.'], [/^Feed saved · /, 'Toma guardada · '],
+  [/^Feed · /, 'Toma · '], [/^Bottle · /, 'Biberón · '], [/^Weight · /, 'Peso · '], [/^Added · /, 'Añadido · '], [/ given$/, ' dado'], [/^Asleep since /, 'Dormida desde '], [/^Start set to /, 'Inicio: '],
+  [/^(Feed|Diaper|Sleep) · (\d\d:\d\d)/, (m,k,t)=>({Feed:'Toma',Diaper:'Pañal',Sleep:'Sueño'}[k])+' · '+t],
+  [/(\d+) entries restored/, '$1 registros restaurados'], [/^(\d+) entries · (\d+) KB on this phone\. /, '$1 registros · $2 KB en este móvil. '],
+  [/No backup yet — make one weekly\./, 'Aún sin copia: haz una cada semana.'], [/Last backup (.+?)\./, 'Última copia: $1.'],
+  [/^Tap a time to add something on /, 'Toca una hora para añadir algo el '],
+  [/^(At night|During the day), /, (m,k)=>k==='At night'?'De noche, ':'De día, '],
+  [/feeds usually (.+?) apart/, 'tomas cada $1 normalmente'], [/changed about every /, 'cambio cada '], [/her sleeps usually last /, 'suele dormir '], [/usually awake (.+?) before sleeping/, 'suele estar despierta $1 antes de dormir'],
+  [/ · likely around /, ' · probablemente hacia las '], [/ · around /, ' · hacia las '], [/ · dirty (\d+)%/, ' · caca $1 %'],
+  [/^(\d+(?:\.\d)?) a day \((\d+)–(\d+)\)$/, '$1 al día ($2–$3)'],
+  [/ ml a day · /, ' ml al día · '], [/ ml per feed/, ' ml por toma'], [/\(amounts on (\d+) of (\d+) days\)/, '(cantidad en $1 de $2 días)'],
+  [/ between feeds on average/, ' entre tomas de media'], [/ a day · /, ' al día · '], [/ a day$/, ' al día'], [/ wet · /, ' pis · '], [/ dirty$/, ' caca'], [/ wet$/, ' pis'],
+  [/ · longest stretch /, ' · tramo más largo '], [/ · longest /, ' · más largo '], [/^highest /, 'máxima '], [/^given on (\d+) of (\d+) days$/, 'dado $1 de $2 días'],
+  [/ kg on /, ' kg el '], [/ g\/day since /, ' g/día desde '], [/ g since /, ' g desde '], [/ g a week since /, ' g por semana desde '], [/ since ([A-Z][a-z]{2} \d)/, ' desde $1'],
+  [/^averages over (\d+) full days?$/, 'media de $1 días completos'], [/^avg /, 'media '],
+  [/^(\d+) feeds? · (.+) min feeding/, '$1 tomas · $2 min tomando'], [/^(\d+) feeds?/, (m,n)=>`${n} ${n==='1'?'toma':'tomas'}`], [/ min feeding/, ' min tomando'],
+  [/longest gap /, 'intervalo más largo '], [/ ml in (\d+) feeds? · /, ' ml en $1 tomas · '], [/ feeds without an amount/, ' tomas sin cantidad'],
+  [/^(\d+) changes · /, '$1 cambios · '], [/\((\d+) both\)/, '($1 ambos)'], [/ asleep · longest stretch /, ' dormida · tramo más largo '],
+  [/ in (\d+) days$/, ' en $1 días'], [/^when she fed, (\d+) days$/, 'cuándo comió, $1 días'], [/^(\d+) measured$/, (m,n)=>n==='1'?'1 medición':n+' mediciones'],
+  [/^(\d+) diapers?$/, (m,n)=>`${n} ${n==='1'?'pañal':'pañales'}`], [/ sleep$/, ' de sueño'], [/ sleep · /, ' de sueño · '],
+  [/^Tap to add something here$/, 'Toca para añadir algo aquí'], [/tap to edit$/, 'toca para editar'], [/ after the previous feed · /, ' tras la toma anterior · '],
+  [/^Feeding since /, 'Tomando desde '], [/ so far$/, ' hasta ahora'], [/^Sleep · /, 'Sueño · '],
+  [/^Signed in as (.+?)\. Everything syncs live with the other phone; each phone also keeps its own copy for offline use\.$/, 'Sesión iniciada como $1. Todo se sincroniza al momento; cada móvil guarda su copia para usarla sin conexión.'],
+  [/^Offline — (\d+) changes? waiting$/, 'Sin conexión: $1 cambios pendientes'], [/^Syncing (\d+) changes?…$/, 'Sincronizando $1 cambios…'], [/^Last error: /, 'Último error: '],
+  [/(\d+) wet · (\d+) dirty/, '$1 pis · $2 caca'], [/(\d+)W (\d+)D$/, '$1 pis $2 caca'],
+  [/^(\d+(?:\.\d)?) wet$/, '$1 pis'], [/^(\d+(?:\.\d)?) dirty$/, '$1 caca'], [/^Diapers a day$/, 'Pañales al día'], [/^Feeds a day$/, 'Tomas al día'], [/^Sleep a day$/, 'Sueño al día'],
+  [/^(\d+) days$/, '$1 días'], [/^Left$/, 'Izquierdo'], [/^Right$/, 'Derecho'],
+];
+function trS(s){
+  if(LANG!=='es' || !s) return s;
+  const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2]; if(!core) return s;
+  if(Object.prototype.hasOwnProperty.call(ES, core)) return m[1]+ES[core]+m[3];
+  let out = core; for(const [rx, rep] of ES_RX) out = out.replace(rx, rep);
+  return out===core ? s : m[1]+out+m[3];
+}
+const TR_ATTRS = ['placeholder','aria-label','title'];
+function trNode(root){
+  if(LANG!=='es' || !root) return;
+  if(root.nodeType===3){ const v = trS(root.nodeValue); if(v!==root.nodeValue) root.nodeValue = v; return; }
+  if(root.nodeType!==1 || root.tagName==='SCRIPT' || root.tagName==='STYLE') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT); let n = root;
+  do{ if(n.nodeType===3){ if(n.parentNode && /SCRIPT|STYLE/.test(n.parentNode.tagName)) continue; const v = trS(n.nodeValue); if(v!==n.nodeValue) n.nodeValue = v; }
+      else TR_ATTRS.forEach(a=>{ const v = n.getAttribute && n.getAttribute(a); if(v){ const t = trS(v); if(t!==v) n.setAttribute(a, t); } }); } while(n = w.nextNode());
+}
+if(LANG==='es'){
+  document.documentElement.lang = 'es';
+  new MutationObserver(ms=>{ for(const m of ms){ if(m.type==='characterData') trNode(m.target); else if(m.type==='attributes') trNode(m.target); else m.addedNodes.forEach(trNode); } })
+    .observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:TR_ATTRS});
+}
 
 /* ───────── icons (1.7px line, 24 grid) ───────── */
 const ICON = {
@@ -705,7 +840,7 @@ function ribbon(hours){
   for(let d = dayStart(t0); d < now; d += DAY){ const a = Math.max(t0, d-3*HOUR), b = Math.min(now, d+7*HOUR); if(b>a) g += `<rect x="${X(a)}" y="2" width="${X(b)-X(a)}" height="54" rx="10" fill="var(--sunken)"/>`; }
   const step = hours<=12 ? 3*HOUR : hours<=24 ? 6*HOUR : DAY, ticks = [];
   for(let t = Math.ceil(t0/step)*step; t < now - step*0.4; t += step) ticks.push(t);
-  ticks.forEach(t=>{ const x = X(t); g += `<line x1="${x}" x2="${x}" y1="6" y2="52" stroke="var(--hair)"/><text x="${x}" y="70" text-anchor="middle">${hours>24 ? new Date(t).toLocaleDateString(undefined,{weekday:'short'}) : fmtTime(t)}</text>`; });
+  ticks.forEach(t=>{ const x = X(t); g += `<line x1="${x}" x2="${x}" y1="6" y2="52" stroke="var(--hair)"/><text x="${x}" y="70" text-anchor="middle">${hours>24 ? new Date(t).toLocaleDateString(LOC(),{weekday:'short'}) : fmtTime(t)}</text>`; });
   g += `<text x="${W-2}" y="70" text-anchor="end">Now</text>`;
   S.entries.forEach(e=>{ if(e.type==='sleep' && e.end && e.end>t0){ const a = Math.max(e.start,t0);
       g += `<rect x="${X(a)}" y="10" width="${Math.max(3,X(e.end)-X(a))}" height="14" rx="7" fill="var(--sleep)" opacity=".85"/>`; items.push({kind:'sleep', a:X(a), b:X(e.end), y:17, t:e.start, e}); } });
@@ -974,7 +1109,7 @@ function doctorSummary(days){
   const w = growthPoints(), lw = w[w.length-1], pw = w[w.length-2], fw = w[0];
   const lines = [];
   const birth = S.baby.birth ? new Date(S.baby.birth+'T00:00') : null;
-  lines.push({k:'Age', v: ageText().replace(' old','') + (birth ? ` (born ${birth.toLocaleDateString(undefined,{day:'numeric',month:'short'})})` : '')});
+  lines.push({k:'Age', v: ageText().replace(' old','') + (birth ? ` (born ${birth.toLocaleDateString(LOC(),{day:'numeric',month:'short'})})` : '')});
   if(lw){ let v = `${lw.kg.toFixed(3)} kg on ${shortDate(lw.t)}`;
     if(pw){ const gd = (lw.kg-pw.kg)*1000/((lw.t-pw.t)/DAY); v += ` · ${gd>=0?'+':''}${Math.round(gd)} g/day since ${shortDate(pw.t)}`; }
     if(fw && fw!==lw && fw!==pw) v += ` · ${((lw.kg-fw.kg)>=0?'+':'')}${Math.round((lw.kg-fw.kg)*1000)} g since ${shortDate(fw.t)}`;
@@ -1001,7 +1136,7 @@ function suppGrid(){
   const has = (n, d) => S.entries.some(e=>e.type==='supp' && e.data.name===n && e.start>=d && e.start<d+DAY);
   return `<div class="card glass tr-card"><div class="chart-h"><b>Vitamins</b><span>tap a day to tick or untick</span></div>
     <div class="vgrid" style="grid-template-columns:auto repeat(7,1fr)">
-      <span></span>${ds.map(d=>`<span class="vh">${new Date(d).toLocaleDateString(undefined,{weekday:'narrow'})}<br>${new Date(d).getDate()}</span>`).join('')}
+      <span></span>${ds.map(d=>`<span class="vh">${new Date(d).toLocaleDateString(LOC(),{weekday:'narrow'})}<br>${new Date(d).getDate()}</span>`).join('')}
       ${names.map(n=>`<span class="vn">${esc(n)}</span>${ds.map(d=>`<button class="vt ${has(n,d)?'on':''}" aria-pressed="${has(n,d)}" aria-label="${esc(n)} ${dayLabel(d)}" onclick="toggleSuppDay(${esc(JSON.stringify(n))},${d})">${has(n,d)?ic('check'):''}</button>`).join('')}`).join('')}
     </div></div>`;
 }
@@ -1020,7 +1155,7 @@ function trendDays(range){
   const t0 = dayStart(Date.now()), first = S.entries.length ? dayStart(Math.min(...S.entries.map(e=>e.start))) : t0;
   const span = Math.max(1, Math.min(range, Math.round((t0-first)/DAY)+1)), days = [];
   for(let i=span-1;i>=0;i--){ const d = t0-i*DAY, dt = new Date(d), x = dayDetail(d);
-    x.label = span<=7 ? dt.toLocaleDateString(undefined,{weekday:'narrow'}) : (i%Math.ceil(span/7)===0 ? dt.getDate() : ''); x.today = i===0; days.push(x); }
+    x.label = span<=7 ? dt.toLocaleDateString(LOC(),{weekday:'narrow'}) : (i%Math.ceil(span/7)===0 ? dt.getDate() : ''); x.today = i===0; days.push(x); }
   return days;
 }
 function vTrends(){
@@ -1108,6 +1243,9 @@ function vSettings(){
     <div class="item"><label for="s-supps">Daily</label><input id="s-supps" value="${esc(S.settings.supps.join(', '))}" placeholder="Vitamin D, Vitamin K" onchange="saveSettings()"></div>
   </div>
   <p class="help">“Daily” are supplements to tick off each day, separated by commas.</p>
+  <div class="sec"><h2>Language</h2></div>
+  <div class="seg">${[['en','English'],['es','Español']].map(([k,l])=>`<button class="${LANG===k?'on':''}" onclick="setLang('${k}')">${l}</button>`).join('')}</div>
+  <p class="help" style="margin-top:-6px">${LANG==='es'?'Solo para este móvil. Los datos se comparten igual.':'Just for this phone. The data is shared either way.'}</p>
   <div class="sec"><h2>Night mode</h2></div>
   <div class="seg">${[['auto','Automatic'],['on','Always'],['off','Off']].map(([k,l])=>`<button class="${nm===k?'on':''}" onclick="S.settings.nightMode='${k}';save();render()">${l}</button>`).join('')}</div>
   <p class="help" style="margin-top:-6px">Automatic dims the screen to warm, low light from 21:00 to 07:00 — kind to tired eyes and to a sleeping baby.</p>
@@ -1118,7 +1256,7 @@ function vSettings(){
     <div class="item"><button class="line" onclick="shareBackup()">Send to the other phone (AirDrop)</button></div>
     <div class="item"><label class="line" style="width:auto;flex:1;padding:15px 0;color:var(--feed);cursor:pointer">Restore from backup<input type="file" accept=".json,application/json" style="display:none" onchange="importJSON(this.files[0])"></label></div>
   </div>
-  <p class="help">${n} entries · ${kb} KB on this phone. ${S.settings.lastBackup ? 'Last backup '+new Date(S.settings.lastBackup).toLocaleDateString(undefined,{day:'numeric',month:'long'})+'.' : 'No backup yet — make one weekly.'}${persisted===true?' The browser has marked this storage as protected.':''}</p>
+  <p class="help">${n} entries · ${kb} KB on this phone. ${S.settings.lastBackup ? 'Last backup '+new Date(S.settings.lastBackup).toLocaleDateString(LOC(),{day:'numeric',month:'long'})+'.' : 'No backup yet — make one weekly.'}${persisted===true?' The browser has marked this storage as protected.':''}</p>
   <div id="exp"></div>
   ${IN_CLAUDE ? `<div class="sec"><h2>Sync</h2></div>
   <div class="card glass" style="font-size:14px;color:var(--ink-2);line-height:1.5"><b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b><br>Entries, running timers and baby details are stored in your Claude account and sync live with everyone this page is shared with as Editor. Each phone keeps its own copy, so logging works offline too.<div id="sync-err" style="font-size:12px;color:var(--ink-3);margin-top:8px"></div>
@@ -1128,7 +1266,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-08 c';
+const APP_VERSION = '2026-12-08 d';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
@@ -1179,7 +1317,7 @@ function bottleSheet(){
   tpClear();
   const lb = last(['bottle']); qml = lb && +lb.data.ml ? +lb.data.ml : 90; const kind = lb ? lb.data.kind : 'Breast milk';
   sheet(`<h3>Bottle</h3>
-    <div class="seg" id="q-kind">${['Breast milk','Formula'].map(k=>`<button class="${k===kind?'on':''}" onclick="segPick(this)">${k}</button>`).join('')}</div>
+    <div class="seg" id="q-kind">${['Breast milk','Formula'].map(k=>`<button class="${k===kind?'on':''}" data-v="${k}" onclick="segPick(this)">${k}</button>`).join('')}</div>
     <div class="stepper"><button class="round" onclick="setMl(qml-10)" aria-label="10 ml less">${ic('minus')}</button>
       <div class="val"><span id="q-mlv">${qml}</span><span class="u">ml</span></div>
       <button class="round" onclick="setMl(qml+10)" aria-label="10 ml more">${ic('plus')}</button></div>
@@ -1189,7 +1327,7 @@ function bottleSheet(){
 }
 function setMl(v){ qml = Math.max(0, Math.min(400, v)); $('#q-mlv').textContent = qml; document.querySelectorAll('.presets button').forEach(b=>b.classList.toggle('on', +b.textContent===qml)); buzz(); }
 function segPick(b){ b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
-function saveBottle(){ const kind = $('#q-kind .on').textContent, t = tpGet('q')||Date.now(); if(t > Date.now()+5*MIN){ toast('That time is in the future'); return; }
+function saveBottle(){ const kind = $('#q-kind .on').dataset.v, t = tpGet('q')||Date.now(); if(t > Date.now()+5*MIN){ toast('That time is in the future'); return; }
   const e = addEntry('bottle',{ml:qml, kind}, t); closeSheet(); tpClear(); toast(`Bottle · ${qml} ml`, ()=>removeEntry(e.id), e.id); render(); }
 function diaperSheet(){
   tpClear();
@@ -1273,7 +1411,7 @@ function editSheet(id, type, preset, at){
   if(!id && isSleep){ if(!at) start = Date.now()-HOUR; end = Math.min(Date.now(), start+HOUR); }
   if(!id && (e.type==='breast'||e.type==='feed') && !at) start = Date.now()-20*MIN;
   const f = def.fields.map(fd=>{ const v = e.data[fd.k]==null ? '' : e.data[fd.k];
-    if(fd.t==='select') return `<label class="field"><span>${fd.l}</span><select data-k="${fd.k}">${fd.o.map(o=>`<option ${String(v)===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+    if(fd.t==='select') return `<label class="field"><span>${fd.l}</span><select data-k="${fd.k}">${fd.o.map(o=>`<option value="${esc(o)}" ${String(v)===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
     if(fd.t==='textarea') return `<label class="field"><span>${fd.l}</span><textarea data-k="${fd.k}">${esc(v)}</textarea></label>`;
     return `<label class="field"><span>${fd.l}</span><input data-k="${fd.k}" type="${fd.t}" ${fd.t==='number'?`inputmode="decimal" step="${fd.step||'any'}"`:''} value="${esc(v)}"></label>`; }).join('');
   const still = !id && isSleep && !S.active.sleep;
