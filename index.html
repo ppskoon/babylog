@@ -216,7 +216,9 @@ svg.chart.touch{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;use
 .ch-tip small{white-space:normal}
 .fc-head{display:flex;justify-content:space-between;align-items:center;margin:20px 0 6px;padding-top:14px;border-top:.5px solid var(--hair)}
 .fc-head b{font:600 15px/1 var(--display)}
-.fc-legend{flex-direction:column;gap:6px;margin-top:8px}
+.fc-legend{flex-direction:column;gap:7px;margin-top:10px;font-size:13.5px}
+.fc-legend b{font-weight:600;margin-right:4px;color:var(--ink)}
+.fc-sub{font-size:12px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
 .pr-foot{font-size:12px;color:var(--ink-3);margin:14px 0 2px}
 .ribbon text{fill:var(--ink-3);font:500 10px var(--sans)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--ink-2);margin-top:10px}
@@ -481,7 +483,8 @@ const ES = {
 'Add a past entry':'Añadir registro pasado','Pick a date':'Elegir fecha','10 ml less':'10 ml menos','10 ml more':'10 ml más','Sleep, feeds and diapers over the last 24 hours':'Sueño, tomas y pañales en las últimas 24 horas',
 'Feed saved':'Toma guardada','feeds':'tomas','feed':'toma','diapers':'pañales','diaper':'pañal','day':'día','days':'días','Version':'Versión',
 'English':'English','Español':'Español',
-'Lines assume nothing is logged in between; after a feed, change or sleep they start again from low.':'Las líneas suponen que no se registra nada entretanto; tras una toma, cambio o sueño vuelven a empezar desde abajo.'
+'Each moment assumes the one before happens at her usual time for that hour of the day. ⁺ = tomorrow.':'Cada momento supone que el anterior ocurre a su hora habitual para esa hora del día. ⁺ = mañana.',
+'Expected around':'Previsto hacia','Feeds':'Tomas','Changes':'Cambios','Probably asleep':'Probablemente dormida','now':'ahora'
 };
 /* phrases inside longer, generated lines: applied in order */
 const ES_RX = [
@@ -521,7 +524,7 @@ const ES_RX = [
   [/^Offline — (\d+) changes? waiting$/, 'Sin conexión: $1 cambios pendientes'], [/^Syncing (\d+) changes?…$/, 'Sincronizando $1 cambios…'], [/^Last error: /, 'Último error: '],
   [/(\d+) wet · (\d+) dirty/, '$1 pis · $2 caca'], [/(\d+)W (\d+)D$/, '$1 pis $2 caca'],
   [/^(\d+(?:\.\d)?) wet$/, '$1 pis'], [/^(\d+(?:\.\d)?) dirty$/, '$1 caca'], [/^Diapers a day$/, 'Pañales al día'], [/^Feeds a day$/, 'Tomas al día'], [/^Sleep a day$/, 'Sueño al día'],
-  [/^(\d+) days$/, '$1 días'], [/^Next (\d+) hours$/, 'Próximas $1 horas'], [/: likely from (\d\d:\d\d)$/, ': probable desde las $1'], [/: likely now$/, ': probable ya'],
+  [/^(\d+) days$/, '$1 días'], [/^Next (\d+) hours$/, 'Próximas $1 horas'], [/^Sleepy (\d+)%$/, 'Sueño $1%'],
   [/^(Hungry|Diaper change|Sleepy|Waking up)(?=:| \d)/, k=>({Hungry:'Hambre','Diaper change':'Cambio de pañal',Sleepy:'Sueño','Waking up':'Despertar'}[k])], [/^Left$/, 'Izquierdo'], [/^Right$/, 'Derecho'],
 ];
 function trS(s){
@@ -936,30 +939,71 @@ function predictions(){
     else out.push({k:'sleep', label:'Sleepy', p:null, note:'Log a few sleeps to see this'}); }
   return out;
 }
-/* next 6 or 12 hours: how each chance rises if nothing happens in between */
+/* look ahead: assume each thing happens at her usual moment, then the chance starts again from low */
+function forecastPlan(horizon){
+  const now = Date.now(), since = now - 4*DAY, end = now + horizon, SOON = 5*MIN;
+  const chain = (ref, own, base) => { const ev = []; let r = ref, guard = 0;
+    while(guard++ < 40){ const d = eta(own, r, base); if(d===null) break; let t = r + d; if(t < now + SOON) t = now + SOON; if(t > end) break; ev.push(t); r = t; }
+    return ev; };
+  const curve = (ref, ev, own, base) => T => { let r = ref; for(const t of ev){ if(t <= T) r = t; else break; } return chance(T - r, own, base===BASE.feed||base===BASE.diaper ? r : r, base); };
+  const plan = {};
+  /* feeds */
+  const fs = S.entries.filter(e=>isFeed(e) && e.start>since).map(e=>e.start), fg = gaps(fs, 40*MIN, 8*HOUR);
+  const fRef = (S.active.feed||S.active.breast) ? (S.active.feed||S.active.breast).start : (last(FEEDS)||{}).start;
+  if(fRef){ const ev = chain(fRef, fg, BASE.feed); plan.feed = {ev, f: T => { let r = fRef; for(const t of ev){ if(t<=T) r = t; else break; } return chance(T-r, fg, r, BASE.feed); }}; }
+  /* diapers */
+  const ds = S.entries.filter(e=>e.type==='diaper' && e.start>since), dg = gaps(ds.map(e=>e.start), 20*MIN, 8*HOUR), ld = last(['diaper']);
+  if(ld){ const ev = chain(ld.start, dg, BASE.diaper); plan.diaper = {ev, f: T => { let r = ld.start; for(const t of ev){ if(t<=T) r = t; else break; } return chance(T-r, dg, r, BASE.diaper); }}; }
+  /* sleep: awake window \u2192 sleep \u2192 awake window \u2026 */
+  const sl = S.entries.filter(e=>e.type==='sleep' && e.end && e.start>since).sort((a,b)=>a.start-b.start);
+  const aw = []; for(let i=1;i<sl.length;i++){ const d = sl[i].start - sl[i-1].end; if(d>=5*MIN && d<=6*HOUR) aw.push({g:d, at:sl[i-1].end}); }
+  const durs = sl.filter(e=>e.end-e.start>=10*MIN).map(e=>({g:e.end-e.start, at:e.start}));
+  const ls = last(['sleep'], e=>!!e.end);
+  if(S.active.sleep || ls){
+    const blocks = []; let asleep = !!S.active.sleep, r = asleep ? S.active.sleep.start : ls.end, guard = 0, curStart = asleep ? r : null;
+    while(guard++ < 40){ const d = eta(asleep ? durs : aw, r, asleep ? BASE.sleep : BASE.awake); if(d===null) break; let t = r + d; if(t < now + SOON) t = now + SOON;
+      if(asleep){ blocks.push([curStart, t]); asleep = false; } else { curStart = t; asleep = true; }
+      r = t; if(t > end) break; }
+    if(asleep && curStart!==null && curStart < end) blocks.push([curStart, end+HOUR]);
+    plan.sleep = {blocks, awakeRef: T => { let r0 = S.active.sleep ? null : ls.end; for(const [a,b] of blocks){ if(T>=a && T<b) return null; if(b<=T) r0 = b; } return r0; },
+      f: T => { const r0 = plan.sleep.awakeRef(T); return r0===null ? null : chance(T-r0, aw, r0, BASE.awake); }};
+  }
+  return plan;
+}
 function forecastChart(){
-  const rows = predictions().filter(r=>r.f); if(!rows.length) return '';
-  const hrs = S.settings.fcSpan || 6, now = Date.now(), step = 10*MIN, n = Math.round(hrs*HOUR/step);
-  const W = 320, H = 150, pl = 4, pr = 34, pt = 10, pb = 20, X = i => pl+(W-pl-pr)*i/n, Y = v => H-pb-(H-pb-pt)*v;
+  const hrs = S.settings.fcSpan || 12, now = Date.now(), H24 = 24*HOUR;
+  const plan = forecastPlan(Math.max(hrs*HOUR, H24)); if(!plan.feed && !plan.diaper && !plan.sleep) return '';
+  const step = 10*MIN, n = Math.round(hrs*HOUR/step), span = hrs*HOUR;
+  const W = 320, H = 160, pl = 4, pr = 34, pt = 22, pb = 20, X = t => pl+(W-pl-pr)*(t-now)/span, Y = v => H-pb-(H-pb-pt)*v;
   const col = {feed:'var(--feed)', diaper:'var(--diaper)', sleep:'var(--sleep)'};
   const id = 'ch'+(++chN);
   let g = '';
   [0, .5, 1].forEach(v=>{ g += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)" ${v===.5?'stroke-dasharray="3 4"':''}/><text x="${W-pr+5}" y="${Y(v)+3}">${Math.round(v*100)}%</text>`; });
-  const tickH = hrs<=6 ? 1 : 2; for(let hh=tickH; hh<hrs; hh+=tickH){ const x = X(hh*HOUR/step); g += `<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--hair)"/><text x="${x}" y="${H-5}" text-anchor="middle">${fmtTime(now+hh*HOUR)}</text>`; }
+  const tickH = hrs<=6 ? 1 : 3; for(let hh=tickH; hh<hrs; hh+=tickH){ const x = X(now+hh*HOUR); g += `<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--hair)"/><text x="${x}" y="${H-5}" text-anchor="middle">${fmtTime(now+hh*HOUR)}</text>`; }
   g += `<text x="${pl}" y="${H-5}">Now</text>`;
-  const series = rows.map(r=>{ const v = []; for(let i=0;i<=n;i++) v.push(r.f(now+i*step)); return {r, v}; });
-  const marks = [];
-  series.forEach(({r,v})=>{
-    g += `<path d="${v.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(p).toFixed(1)).join(' ')}" fill="none" stroke="${col[r.k]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-    const i50 = v.findIndex(p=>p>=.5); if(i50>0){ g += `<circle cx="${X(i50)}" cy="${Y(v[i50])}" r="4" fill="${col[r.k]}"/>`; marks.push({r, t:now+i50*step}); }
-    else if(i50===0) marks.push({r, t:null}); });
+  /* predicted sleep as bands along the top */
+  if(plan.sleep) plan.sleep.blocks.forEach(([a,b])=>{ const x0 = Math.max(X(a), pl), x1 = Math.min(X(b), W-pr); if(x1>x0) g += `<rect x="${x0}" y="4" width="${x1-x0}" height="10" rx="5" fill="var(--sleep)" opacity=".75"/><rect x="${x0}" y="${pt}" width="${x1-x0}" height="${H-pb-pt}" fill="var(--sleep)" opacity=".07"/>`; });
+  const line = (k, f) => { let d = '', pen = false; for(let i=0;i<=n;i++){ const T = now+i*step, v = f(T); if(v===null){ pen = false; continue; } d += (pen?'L':'M')+X(T).toFixed(1)+','+Y(v).toFixed(1)+' '; pen = true; }
+    return `<path d="${d}" fill="none" stroke="${col[k]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`; };
+  if(plan.diaper) g += line('diaper', plan.diaper.f);
+  if(plan.feed) g += line('feed', plan.feed.f);
+  if(plan.sleep) g += line('sleep', plan.sleep.f);
+  /* predicted moments as dots on the 50% line */
+  ['diaper','feed'].forEach(k=>{ if(plan[k]) plan[k].ev.filter(t=>t<=now+span).forEach(t=>{ g += `<circle cx="${X(t)}" cy="${Y(.5)}" r="4.5" fill="${col[k]}" stroke="var(--bg)" stroke-width="1.5"/>`; }); });
   g += `<rect class="ch-hl" x="0" y="${pt-4}" width="3" height="${H-pb-pt+4}" rx="1.5" fill="var(--ink)" opacity="0" style="display:none"/>`;
-  CH[id] = {kind:'bars', W, pl, bw:(W-pl-pr)/n, n:n+1, tips: Array.from({length:n+1}, (_,i)=>`<b>${i?fmtTime(now+i*step):'Now'}</b>`+series.map(({r,v})=>`<small style="color:${col[r.k]}">${r.label} ${Math.round(v[i]*100)}%</small>`).join(''))};
-  const when = marks.map(m=>`<span style="--c:${col[m.r.k]}"><i></i>${m.r.label}: ${m.t===null ? 'likely now' : 'likely from '+fmtTime(m.t)}</span>`).join('');
+  CH[id] = {kind:'bars', W, pl, bw:(W-pl-pr)/n, n:n+1, tips: Array.from({length:n+1}, (_,i)=>{ const T = now+i*step;
+    const sv = plan.sleep ? plan.sleep.f(T) : undefined;
+    return `<b>${i?fmtTime(T):'Now'}</b>` + (plan.feed?`<small style="color:${col.feed}">Hungry ${Math.round(plan.feed.f(T)*100)}%</small>`:'') + (plan.diaper?`<small style="color:${col.diaper}">Diaper change ${Math.round(plan.diaper.f(T)*100)}%</small>`:'')
+      + (plan.sleep ? `<small style="color:${col.sleep}">${sv===null ? 'Probably asleep' : 'Sleepy '+Math.round(sv*100)+'%'}</small>` : ''); })};
+  const times = ev => ev.slice(0,5).map(t=>fmtTime(t)+(dayStart(t)!==dayStart(now)?'\u207a':'')).join(' \u00b7 ');
+  const rows = [];
+  if(plan.feed && plan.feed.ev.length) rows.push(`<span style="--c:${col.feed}"><i></i><b>Feeds</b> ${times(plan.feed.ev)}</span>`);
+  if(plan.diaper && plan.diaper.ev.length) rows.push(`<span style="--c:${col.diaper}"><i></i><b>Changes</b> ${times(plan.diaper.ev)}</span>`);
+  if(plan.sleep && plan.sleep.blocks.length) rows.push(`<span style="--c:${col.sleep}"><i></i><b>Sleep</b> ${plan.sleep.blocks.filter(([a])=>a<now+H24).slice(0,4).map(([a,b])=>(a<=now?'now':fmtTime(a)+(dayStart(a)!==dayStart(now)?'\u207a':''))+'\u2013'+(b>now+H24?'\u2026':fmtTime(b)+(dayStart(b)!==dayStart(now)&&dayStart(a)===dayStart(now)?'\u207a':''))).join(' \u00b7 ')}</span>`);
   return `<div class="fc-head"><b>Next ${hrs} hours</b><div class="rib-span">${[6,12].map(v=>`<button class="${hrs===v?'on':''}" onclick="S.settings.fcSpan=${v};save();render()">${v}h</button>`).join('')}</div></div>
     <svg class="chart touch" data-ch="${id}" viewBox="0 0 ${W} ${H}">${g}</svg>
-    ${when ? `<div class="legend fc-legend">${when}</div>` : ''}
-    <p class="pr-foot" style="margin-top:6px">Lines assume nothing is logged in between; after a feed, change or sleep they start again from low.</p>`;
+    ${rows.length ? `<div class="legend fc-legend"><span class="fc-sub">Expected around</span>${rows.join('')}</div>` : ''}
+    <p class="pr-foot" style="margin-top:6px">Each moment assumes the one before happens at her usual time for that hour of the day. \u207a = tomorrow.</p>`;
 }
 function predictCard(){
   const col = {feed:'feed', diaper:'diaper', sleep:'sleep'};
@@ -1297,7 +1341,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-11 a';
+const APP_VERSION = '2026-12-11 b';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
