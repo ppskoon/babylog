@@ -633,7 +633,10 @@ const sorted = () => S.entries.slice().sort((a,b)=>b.start-a.start);
 const FEEDS = ['feed','breast','bottle'], isFeed = e => FEEDS.includes(e.type);
 const last = (types, f) => { let b=null; for(const e of S.entries) if(types.includes(e.type) && (!f||f(e)) && (!b||e.start>b.start)) b=e; return b; };
 function addEntry(type, data, start, end){ const e = {id:uid(), type, start:start||Date.now(), data:data||{}}; if(end) e.end = end; S.entries.push(e); save(); buzz(); return e; }
-function removeEntry(id){ S.entries = S.entries.filter(e=>e.id!==id); save(); }
+function removeEntry(id){ S.entries = S.entries.filter(e=>e.id!==id); markDeleted([id]); save(); }
+function markDeleted(ids){ const t = loadTomb(); ids.forEach(id=>{ t[id] = Date.now(); }); try{ localStorage.setItem('babylog.deleted', JSON.stringify(t)); }catch(e){} }
+function loadTomb(){ try{ return JSON.parse(localStorage.getItem('babylog.deleted')||'{}'); }catch(e){ return {}; } }
+function clearTomb(ids){ const t = loadTomb(); let ch = false; ids.forEach(id=>{ if(t[id]){ delete t[id]; ch = true; } }); if(ch) try{ localStorage.setItem('babylog.deleted', JSON.stringify(t)); }catch(e){} }
 function nextSide(){ const lb = last(['breast']); return lb && lb.data.lastSide ? (lb.data.lastSide==='L'?'R':'L') : null; }
 
 /* ───────── derived ───────── */
@@ -1342,7 +1345,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-11 c';
+const APP_VERSION = '2026-12-19 a';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
@@ -1381,7 +1384,7 @@ function importJSON(file){
   r.readAsText(file);
 }
 function wipe(btn){
-  if(btn.dataset.armed){ S.entries = []; S.active = {}; save(); toast('All data deleted'); render(); return; }
+  if(btn.dataset.armed){ markDeleted(S.entries.map(e=>e.id)); S.entries = []; S.active = {}; save(); toast('All data deleted'); render(); return; }
   btn.dataset.armed = 1; btn.textContent = 'Tap again — deletes on every synced phone';
   setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.armed; btn.textContent = 'Delete all data'; } }, 4000);
 }
@@ -1548,7 +1551,7 @@ function syncShort(){ const s = SY ? SY.status : 'off'; const n = SY ? SY.outbox
 function syncUI(){ const el = document.getElementById('sync-status'); if(el) el.textContent = syncText();
   const t = document.getElementById('sync-today'); if(t){ t.textContent = syncShort(); t.style.color = !IN_CLAUDE && !SB_ON ? 'var(--ink-3)' : SY && SY.status==='synced' && !SY.outbox.length ? 'var(--grow)' : 'var(--health)'; }
   const er = document.getElementById('sync-err'); if(er) er.textContent = SY && SY.lastErr && SY.status!=='synced' ? 'Last error: '+SY.lastErr : ''; }
-function syncNow(){ if(SY && SY.backend==='sb'){ if(!SY.user){ go('settings'); return; } sbPull().then(sbFlush); toast('Syncing…'); return; } if(!SY) return; if(SY.db && !SY.ready){ SY.ready = true; } SY.status = SY.db ? SY.status : 'off'; syncDiff(); flush(); syncUI(); toast(SY.db ? 'Syncing…' : 'Sync isn’t available here'); }
+function syncNow(){ if(SY && SY.backend==='sb'){ if(!SY.user){ go('settings'); return; } sbPull(true).then(sbFlush); toast('Syncing…'); return; } if(!SY) return; if(SY.db && !SY.ready){ SY.ready = true; } SY.status = SY.db ? SY.status : 'off'; syncDiff(); flush(); syncUI(); toast(SY.db ? 'Syncing…' : 'Sync isn’t available here'); }
 function softRender(){ const ae = document.activeElement; if($('#layer').innerHTML || (ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName))){ SY.needRender = true; return; } render(); }
 function qE(dk, id, v){ SY.outbox = SY.outbox.filter(o=>!(o.t==='e'&&o.dk===dk&&o.id===id)); SY.outbox.push({t:'e', dk, id, v}); }
 function qM(v){ const m = SY.outbox.find(o=>o.t==='m'); if(m){ m.v.baby = v.baby; m.v.supps = v.supps; Object.assign(m.v.active, v.active); } else SY.outbox.push({t:'m', v}); }
@@ -1650,11 +1653,11 @@ const SB_KEY = 'sb_publishable_4Q34nifqGmNAijqDJvFcJw_o7NPU0ix';   /* the anon /
 const SB_ON = !IN_CLAUDE && !!SB_URL && !!SB_KEY;
 let sb = null;
 function sbLoad(){ try{ return JSON.parse(localStorage.getItem('babylog.sbsync')||'null'); }catch(e){ return null; } }
-function sbPersist(){ try{ localStorage.setItem('babylog.sbsync', JSON.stringify({known:SY.known, metaJ:SY.metaJ, outbox:SY.outbox, lastPull:SY.lastPull})); }catch(e){} }
+function sbPersist(){ try{ localStorage.setItem('babylog.sbsync', JSON.stringify({known:SY.known, metaK:SY.metaK, outbox:SY.outbox, lastPull:SY.lastPull})); }catch(e){} }
 function sbInit(){
   if(!SB_ON) return;
   const p = sbLoad() || {};
-  Object.assign(SY, {backend:'sb', status:'connecting', known:p.known||{}, metaJ:p.metaJ||null, outbox:p.outbox||[], lastPull:p.lastPull||null, user:null, started:false});
+  Object.assign(SY, {backend:'sb', status:'connecting', known:p.known||{}, metaK:p.metaK||null, outbox:(p.outbox||[]).filter(o=>o.t==='e' || META_KEYS.includes(o.id)), lastPull:p.lastPull||null, user:null, started:false});
   const el = document.createElement('script'); el.src = 'supabase.js';
   el.onload = () => {
     try{ sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'implicit'}}); }
@@ -1670,69 +1673,115 @@ function sbInit(){
 }
 async function sbStart(){
   if(SY.started) return; SY.started = true; softRender();
-  await sbPull();
+  await sbPull(true);
   sb.channel('babylog')
-    .on('postgres_changes', {event:'*', schema:'public', table:'entries'}, p=>sbApplyRows([p.new]))
-    .on('postgres_changes', {event:'*', schema:'public', table:'meta'}, p=>{ if(p.new && p.new.id==='state') sbApplyMeta(p.new); })
+    .on('postgres_changes', {event:'*', schema:'public', table:'entries'}, p=>{ if(p.new) sbApplyRows([p.new]); })
+    .on('postgres_changes', {event:'*', schema:'public', table:'meta'}, p=>{ if(p.new) sbApplyMetaRows([p.new]); })
     .subscribe();
-  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && SY.user) sbPull(); });
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden){ hiddenAt = Date.now(); sbFlush(); return; }
+    /* iOS can fail a request made the instant the app comes back, so wait a moment; after 10+ min away, fetch everything again */
+    if(SY.user) setTimeout(()=>sbPull(Date.now()-hiddenAt > 10*MIN), 700); });
+  window.addEventListener('pagehide', ()=>sbFlush());
   window.addEventListener('online', ()=>{ if(SY.user) sbPull(); });
   setInterval(()=>{ if(!document.hidden && SY.user) sbPull(); }, 60000);
 }
-async function sbPull(){
+/* meta is stored per key, so two phones never overwrite each other's timers */
+const META_KEYS = ['baby','supps','active.feed','active.sleep','active.breast'];
+function metaLocal(k){ if(k==='baby') return {name:S.baby.name||'', birth:S.baby.birth||''}; if(k==='supps') return S.settings.supps.slice(); const t = S.active[k.slice(7)]; return t ? JSON.parse(JSON.stringify(t)) : null; }
+function metaSet(k, v){ if(k==='baby'){ if(v && typeof v==='object') S.baby = {name:String(v.name||''), birth:String(v.birth||'')}; }
+  else if(k==='supps'){ if(Array.isArray(v)) S.settings.supps = v.map(String); }
+  else { const n = k.slice(7); if(v && typeof v==='object' && typeof v.start==='number') S.active[n] = JSON.parse(JSON.stringify(v)); else delete S.active[n]; } }
+let pulling = false;
+async function sbPull(full){
+  if(!sb || !SY.user) return; if(pulling){ SY.pullAgain = SY.pullAgain || !!full; return; } pulling = true;
   try{
+    const lp = SY.lastPull ? Date.parse(SY.lastPull) : NaN;
+    const since = full || isNaN(lp) ? null : new Date(lp - 2*MIN).toISOString(); /* small overlap so nothing slips between pulls */
+    let from = since;
     for(;;){
       let q = sb.from('entries').select('id,data,deleted,updated_at').order('updated_at', {ascending:true}).limit(1000);
-      if(SY.lastPull) q = q.gte('updated_at', SY.lastPull);
+      if(from) q = q.gte('updated_at', from);
       const {data, error} = await q; if(error) throw error;
       sbApplyRows(data || []);
       const lastTs = data && data.length ? data[data.length-1].updated_at : null;
-      if(lastTs) SY.lastPull = lastTs;
-      if(!data || data.length < 1000) break;
+      if(lastTs && (!SY.lastPull || lastTs > SY.lastPull)) SY.lastPull = lastTs;
+      if(!data || data.length < 1000) break; from = lastTs;
     }
-    const {data:m, error:me} = await sb.from('meta').select('id,data,updated_at').eq('id','state').maybeSingle(); if(me) throw me;
-    if(m) sbApplyMeta(m);
+    const {data:m, error:me} = await sb.from('meta').select('id,data,updated_at'); if(me) throw me;
+    sbApplyMetaRows(m || []);
     SY.gotMeta = true; SY.ready = true; sbPersist();
     sbDiff();
-    if(!SY.outbox.length){ SY.status = 'synced'; syncUI(); }
+    if(!SY.outbox.length){ SY.status = 'synced'; SY.lastErr = ''; syncUI(); }
   }catch(err){ sbFail(err); }
+  finally{ pulling = false; if(SY.pullAgain!==undefined && SY.pullAgain!==null){ const f = SY.pullAgain; SY.pullAgain = null; if(f!==null) setTimeout(()=>sbPull(f), 50); } }
 }
 function sbApplyRows(rows){
-  const pend = new Set(SY.outbox.filter(o=>o.t==='e').map(o=>o.id)); let changed = false;
+  const pend = new Set(SY.outbox.filter(o=>o.t==='e').map(o=>o.id)), tomb = loadTomb(); let changed = false;
   SY.applying = true;
   for(const r of rows){ if(!r || !r.id || pend.has(r.id)) continue;
-    if(r.deleted){ const i = S.entries.findIndex(e=>e.id===r.id); if(i>=0){ S.entries.splice(i,1); changed = true; } delete SY.known[r.id]; continue; }
+    const i = S.entries.findIndex(e=>e.id===r.id), local = i>=0 ? JSON.stringify(S.entries[i]) : null;
+    /* a change made on this phone that hasn't gone out yet wins over the server's older copy */
+    if(local!==null && SY.known[r.id]!==undefined && local!==SY.known[r.id]) continue;
+    if(r.deleted){ if(i>=0){ S.entries.splice(i,1); changed = true; } delete SY.known[r.id]; continue; }
+    if(tomb[r.id]) continue; /* deleted here, delete still on its way */
     const v = r.data; if(!v || typeof v!=='object' || !T[v.type] || typeof v.start!=='number' || v.id!==r.id) continue;
-    const j = JSON.stringify(v); if(SY.known[r.id]===j) continue;
-    const e = JSON.parse(j), i = S.entries.findIndex(x=>x.id===r.id); if(i>=0) S.entries[i] = e; else S.entries.push(e);
+    const j = JSON.stringify(v); if(SY.known[r.id]===j && local===j) continue;
+    const e = JSON.parse(j); if(i>=0) S.entries[i] = e; else S.entries.push(e);
     SY.known[r.id] = j; changed = true; }
   SY.applying = false;
   if(changed){ saveLocal(); sbPersist(); softRender(); }
 }
-function sbApplyMeta(m){ applyMeta({exists:true, data:()=>m.data || {}}); }
+function sbApplyMetaRows(rows){
+  SY.metaK = SY.metaK || {};
+  const pend = new Set(SY.outbox.filter(o=>o.t==='m').map(o=>o.id)); let changed = false;
+  const has = new Set(rows.map(r=>r.id));
+  /* one-time move from the old single 'state' row */
+  const old = rows.find(r=>r.id==='state');
+  if(old && !META_KEYS.some(k=>has.has(k))){ const d = old.data||{}; rows = rows.concat([{id:'baby',data:d.baby},{id:'supps',data:d.supps}].concat(['feed','sleep','breast'].map(n=>({id:'active.'+n, data:(d.active||{})[n]||null})))); }
+  for(const r of rows){ const k = r.id; if(!META_KEYS.includes(k) || pend.has(k)) continue;
+    const local = JSON.stringify(metaLocal(k)), synced = SY.metaK[k];
+    if(synced!==undefined && local!==synced) continue; /* changed here, not sent yet */
+    const v = r.data===undefined ? null : r.data, j = JSON.stringify(v);
+    if(k==='baby' && synced===undefined && v && !v.name && S.baby.name) continue; /* never let blank details wipe ours */
+    if(j!==local){ metaSet(k, v); changed = true; }
+    SY.metaK[k] = JSON.stringify(metaLocal(k)); }
+  if(changed){ saveLocal(); sbPersist(); softRender(); }
+}
 function sbQ(op){ SY.outbox = SY.outbox.filter(o=>!(o.t===op.t && o.id===op.id)); SY.outbox.push(op); }
 function sbDiff(){
   if(!SY.ready || SY.applying || !SY.user) return;
-  const seen = {};
-  for(const e of S.entries){ seen[e.id] = 1; const j = JSON.stringify(e); if(SY.known[e.id]===j) continue;
+  const tomb = loadTomb(), live = new Set();
+  for(const e of S.entries){ live.add(e.id); const j = JSON.stringify(e); if(SY.known[e.id]===j) continue;
     sbQ({t:'e', id:e.id, row:{id:e.id, data:JSON.parse(j), deleted:false}}); SY.known[e.id] = j; }
-  for(const id in SY.known) if(!seen[id]){ sbQ({t:'e', id, row:{id, data:null, deleted:true}}); delete SY.known[id]; }
-  const mj = metaJSON(); if(SY.gotMeta && mj!==SY.metaJ){ sbQ({t:'m', id:'state', row:{id:'state', data:JSON.parse(mj)}}); SY.metaJ = mj; }
+  /* only entries someone deleted on this phone are deleted on the server */
+  const back = [];
+  for(const id in tomb){ if(live.has(id)){ back.push(id); continue; } sbQ({t:'e', id, row:{id, data:null, deleted:true}}); delete SY.known[id]; }
+  if(back.length) clearTomb(back);
+  SY.metaK = SY.metaK || {};
+  for(const k of META_KEYS){ const j = JSON.stringify(metaLocal(k)); if(SY.metaK[k]===j) continue;
+    if(SY.metaK[k]===undefined && j==='null'){ SY.metaK[k] = j; continue; }
+    sbQ({t:'m', id:k, row:{id:k, data:JSON.parse(j)}}); SY.metaK[k] = j; }
   sbPersist(); sbFlush();
 }
 async function sbFlush(){
-  if(!sb || !SY.user || SY.flushing) return; SY.flushing = true; clearTimeout(SY.retry);
+  if(!sb || !SY.user || SY.flushing || !SY.outbox.length) return; SY.flushing = true; clearTimeout(SY.retry);
   try{ while(SY.outbox.length){ const op = SY.outbox[0];
       const {error} = await sb.from(op.t==='m' ? 'meta' : 'entries').upsert(op.row); if(error) throw error;
+      if(op.t==='e' && op.row.deleted) clearTomb([op.id]);
       if(SY.outbox[0]===op) SY.outbox.shift(); sbPersist(); }
-    SY.status = 'synced'; }
+    SY.status = 'synced'; SY.lastErr = ''; SY.fails = 0; }
   catch(err){ sbFail(err); }
   finally{ SY.flushing = false; syncUI(); }
 }
 function sbFail(err){
-  const code = err && (err.code || err.status); SY.lastErr = (code ? code+': ' : '')+((err && err.message) || 'error');
-  if(code==='42501' || code===401 || code===403) SY.status = 'readonly';
-  else { SY.status = 'offline'; clearTimeout(SY.retry); SY.retry = setTimeout(()=>sbPull().then(sbFlush), 20000); }
+  const code = String(err && (err.code || err.status) || ''), msg = (err && err.message) || 'error'; SY.lastErr = (code ? code+': ' : '')+msg;
+  if(code==='42501'){ SY.status = 'readonly'; syncUI(); return; }  /* not on the members list */
+  /* expired sign-in, dropped connection, iOS waking up: refresh the sign-in and try again soon (2s, 5s, 15s, then every 30s) */
+  if(/^(401|403|PGRST30\d)$/.test(code) || /jwt|token/i.test(msg)) { try{ sb.auth.refreshSession(); }catch(e){} }
+  SY.status = 'offline'; SY.fails = (SY.fails||0) + 1; clearTimeout(SY.retry);
+  SY.retry = setTimeout(()=>{ sbPull().then(sbFlush); }, [2000,5000,15000][SY.fails-1] || 30000);
   syncUI();
 }
 async function sbAuth(kind){
