@@ -303,9 +303,9 @@ td:not(:first-child),th:not(:first-child){text-align:right}
 .help{font-size:13px;color:var(--ink-3);margin:8px 16px 0;line-height:1.45}
 
 /* toast */
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:12px;
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:12px;
   padding:10px 10px 10px 16px;border-radius:999px;font:500 15px/1 var(--sans);white-space:nowrap;max-width:92vw;animation:toast .45s var(--spring)}
-@keyframes toast{from{opacity:0;transform:translate(-50%,16px) scale(.96)}}
+@keyframes toast{from{opacity:0;transform:translate(-50%,-16px) scale(.96)}}
 .toast .ok{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--grow);color:var(--on-accent)}
 .toast .ok svg{width:13px;height:13px;stroke-width:2.8}
 .toast button{padding:8px 14px;border-radius:999px;font:600 14px/1 var(--sans);color:var(--feed);background:var(--sunken)}
@@ -483,7 +483,7 @@ const ES = {
 'First smile':'Primera sonrisa','Holds head up':'Sostiene la cabeza','Laughs':'Se ríe','Rolls over':'Se da la vuelta','First tooth':'Primer diente','Sits unaided':'Se sienta sola','First solid food':'Primera comida sólida','Crawls':'Gatea','Pulls to stand':'Se pone de pie','Waves':'Dice adiós','First word':'Primera palabra','First steps':'Primeros pasos',
 'Add a past entry':'Añadir registro pasado','Pick a date':'Elegir fecha','10 ml less':'10 ml menos','10 ml more':'10 ml más','Sleep, feeds and diapers over the last 24 hours':'Sueño, tomas y pañales en las últimas 24 horas',
 'Feed saved':'Toma guardada','feeds':'tomas','feed':'toma','diapers':'pañales','diaper':'pañal','day':'día','days':'días','Version':'Versión',
-'English':'English','Español':'Español',
+'English':'English','Español':'Español','Recently deleted':'Borrado recientemente','Restore':'Restaurar','Show sync log':'Ver registro de sincronización','Sync log':'Registro de sincronización','Close':'Cerrar','What this phone did, newest first. Send a screenshot if something goes missing.':'Lo que hizo este móvil, lo más reciente primero. Envía una captura si falta algo.','Nothing yet.':'Nada todavía.',
 'Each moment assumes the one before happens at her usual time for that hour of the day. ⁺ = tomorrow.':'Cada momento supone que el anterior ocurre a su hora habitual para esa hora del día. ⁺ = mañana.',
 'Expected around':'Previsto hacia','Feeds':'Tomas','Changes':'Cambios','Probably asleep':'Probablemente dormida','now':'ahora'
 };
@@ -525,7 +525,7 @@ const ES_RX = [
   [/^Offline — (\d+) changes? waiting$/, 'Sin conexión: $1 cambios pendientes'], [/^Syncing (\d+) changes?…$/, 'Sincronizando $1 cambios…'], [/^Last error: /, 'Último error: '],
   [/(\d+) wet · (\d+) dirty/, '$1 pis · $2 caca'], [/(\d+)W (\d+)D$/, '$1 pis $2 caca'],
   [/^(\d+(?:\.\d)?) wet$/, '$1 pis'], [/^(\d+(?:\.\d)?) dirty$/, '$1 caca'], [/^Diapers a day$/, 'Pañales al día'], [/^Feeds a day$/, 'Tomas al día'], [/^Sleep a day$/, 'Sueño al día'],
-  [/^(\d+) days$/, '$1 días'], [/^Next (\d+) hours$/, 'Próximas $1 horas'], [/^Sleepy (\d+)%$/, 'Sueño $1%'],
+  [/^(\d+) days$/, '$1 días'], [/^deleted (\d\d:\d\d)/, 'borrado $1'], [/^Restored · /, 'Restaurado · '], [/^Next (\d+) hours$/, 'Próximas $1 horas'], [/^Sleepy (\d+)%$/, 'Sueño $1%'],
   [/^(Hungry|Diaper change|Sleepy|Waking up)(?=:| \d)/, k=>({Hungry:'Hambre','Diaper change':'Cambio de pañal',Sleepy:'Sueño','Waking up':'Despertar'}[k])], [/^Left$/, 'Izquierdo'], [/^Right$/, 'Derecho'],
 ];
 function trS(s){
@@ -632,8 +632,16 @@ function describe(e){
 const sorted = () => S.entries.slice().sort((a,b)=>b.start-a.start);
 const FEEDS = ['feed','breast','bottle'], isFeed = e => FEEDS.includes(e.type);
 const last = (types, f) => { let b=null; for(const e of S.entries) if(types.includes(e.type) && (!f||f(e)) && (!b||e.start>b.start)) b=e; return b; };
-function addEntry(type, data, start, end){ const e = {id:uid(), type, start:start||Date.now(), data:data||{}}; if(end) e.end = end; S.entries.push(e); save(); buzz(); return e; }
-function removeEntry(id){ S.entries = S.entries.filter(e=>e.id!==id); markDeleted([id]); save(); }
+function addEntry(type, data, start, end){ const e = {id:uid(), type, start:start||Date.now(), data:data||{}}; if(end) e.end = end; S.entries.push(e); slog('Added '+T[type].name+' '+fmtTime(e.start)+(SY&&SY.user?'':' (not signed in)')); save(); buzz(); return e; }
+function removeEntry(id){ const e = S.entries.find(x=>x.id===id); if(e) toTrash(e); S.entries = S.entries.filter(x=>x.id!==id); markDeleted([id]); slog('Deleted '+(e?T[e.type].name+' '+fmtTime(e.start):id)); save(); }
+function loadTrash(){ try{ return JSON.parse(localStorage.getItem('babylog.trash')||'[]'); }catch(e){ return []; } }
+function toTrash(e){ const t = loadTrash().filter(x=>x.e.id!==e.id); t.unshift({at:Date.now(), e:JSON.parse(JSON.stringify(e))}); try{ localStorage.setItem('babylog.trash', JSON.stringify(t.slice(0,60))); }catch(err){} }
+function restoreEntry(id){ const t = loadTrash(), it = t.find(x=>x.e.id===id); if(!it) return;
+  if(!S.entries.some(x=>x.id===id)) S.entries.push(it.e);
+  try{ localStorage.setItem('babylog.trash', JSON.stringify(t.filter(x=>x.e.id!==id))); }catch(err){}
+  slog('Restored '+T[it.e.type].name+' '+fmtTime(it.e.start)); save(); toast('Restored · '+T[it.e.type].name+' '+fmtTime(it.e.start)); render(); }
+/* on-phone record of what sync did, for tracing anything that goes missing */
+function slog(msg){ try{ const l = JSON.parse(localStorage.getItem('babylog.synclog')||'[]'); l.unshift([Date.now(), String(msg).slice(0,160)]); localStorage.setItem('babylog.synclog', JSON.stringify(l.slice(0,150))); }catch(e){} }
 function markDeleted(ids){ const t = loadTomb(); ids.forEach(id=>{ t[id] = Date.now(); }); try{ localStorage.setItem('babylog.deleted', JSON.stringify(t)); }catch(e){} }
 function loadTomb(){ try{ return JSON.parse(localStorage.getItem('babylog.deleted')||'{}'); }catch(e){ return {}; } }
 function clearTomb(ids){ const t = loadTomb(); let ch = false; ids.forEach(id=>{ if(t[id]){ delete t[id]; ch = true; } }); if(ch) try{ localStorage.setItem('babylog.deleted', JSON.stringify(t)); }catch(e){} }
@@ -699,7 +707,8 @@ function toast(msg, undo, editId){
   clearTimeout(toastT); const old = $('.toast'); if(old) old.remove();
   const el = document.createElement('div'); el.className = 'toast glass'; el.setAttribute('role','status');
   el.innerHTML = `<span class="ok">${ic('check')}</span><span>${esc(msg)}</span>` + (editId?'<button class="ed">Edit</button>':'') + (undo?'<button class="un">Undo</button>':'');
-  if(undo) el.querySelector('.un').onclick = ()=>{ undo(); el.remove(); render(); };
+  const born = Date.now();
+  if(undo) el.querySelector('.un').onclick = ()=>{ if(Date.now()-born < 600) return; slog('Undo tapped: '+msg); undo(); el.remove(); render(); };
   if(editId) el.querySelector('.ed').onclick = ()=>{ el.remove(); editSheet(editId); };
   document.body.appendChild(el); toastT = setTimeout(()=>el.remove(), 4500);
 }
@@ -1096,6 +1105,9 @@ function vLog(){
       ${es.length ? `<div class="list inner">${es.map(e=>rowHTML(e)).join('')}</div>` : `<div class="empty small">Nothing logged — tap the timeline to add.</div>`}</div>`;
   }
   if(firstDay < oldest) h += `<div style="text-align:center;margin-top:18px"><button class="btn small glass" onclick="logDays+=7;render()">Show earlier days</button></div>`;
+  const tr = loadTrash().filter(x=>Date.now()-x.at < 7*DAY);
+  if(tr.length) h += `<div class="sec"><h2>Recently deleted</h2></div><div class="glass list">${tr.slice(0,15).map(x=>{ const d = describe(x.e);
+    return `<div class="row">${badge(x.e)}<span class="mid"><div class="t">${esc(d.title)} · ${shortDate(x.e.start)} ${fmtTime(x.e.start)}</div><div class="s">deleted ${fmtTime(x.at)}${dayStart(x.at)!==dayStart(Date.now())?' '+shortDate(x.at):''}${d.sub?' · '+esc(d.sub):''}</div></span><button class="btn small" onclick="restoreEntry('${x.e.id}')">Restore</button></div>`; }).join('')}</div>`;
   return h;
 }
 
@@ -1345,7 +1357,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-19 a';
+const APP_VERSION = '2026-12-27 a';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
@@ -1662,7 +1674,7 @@ function sbInit(){
   el.onload = () => {
     try{ sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'implicit'}}); }
     catch(e){ SY.status = 'error'; SY.lastErr = String(e && e.message || e); syncUI(); return; }
-    sb.auth.onAuthStateChange((ev, session)=>{ const u = session && session.user || null, had = !!SY.user; SY.user = u;
+    sb.auth.onAuthStateChange((ev, session)=>{ const u = session && session.user || null, had = !!SY.user; SY.user = u; if(!u && had) slog('Signed out ('+ev+')');
       if(ev==='PASSWORD_RECOVERY') setTimeout(newPasswordSheet, 300);
       if(u && !had) setTimeout(sbStart, 0);
       if(!u){ SY.status = 'signedout'; syncUI(); } });
@@ -1724,7 +1736,9 @@ function sbApplyRows(rows){
     const i = S.entries.findIndex(e=>e.id===r.id), local = i>=0 ? JSON.stringify(S.entries[i]) : null;
     /* a change made on this phone that hasn't gone out yet wins over the server's older copy */
     if(local!==null && SY.known[r.id]!==undefined && local!==SY.known[r.id]) continue;
-    if(r.deleted){ if(i>=0){ S.entries.splice(i,1); changed = true; } delete SY.known[r.id]; continue; }
+    if(r.deleted){ if(i>=0){ toTrash(S.entries[i]); slog('Deleted on the other phone: '+T[S.entries[i].type].name+' '+fmtTime(S.entries[i].start)); S.entries.splice(i,1); changed = true; }
+      else if(r.data && T[r.data.type] && !tomb[r.id] && Date.now()-Date.parse(r.updated_at||0) < 7*DAY && !loadTrash().some(x=>x.e.id===r.id)){ toTrash(r.data); changed = true; }
+      delete SY.known[r.id]; continue; }
     if(tomb[r.id]) continue; /* deleted here, delete still on its way */
     const v = r.data; if(!v || typeof v!=='object' || !T[v.type] || typeof v.start!=='number' || v.id!==r.id) continue;
     const j = JSON.stringify(v); if(SY.known[r.id]===j && local===j) continue;
@@ -1754,10 +1768,10 @@ function sbDiff(){
   if(!SY.ready || SY.applying || !SY.user) return;
   const tomb = loadTomb(), live = new Set();
   for(const e of S.entries){ live.add(e.id); const j = JSON.stringify(e); if(SY.known[e.id]===j) continue;
-    sbQ({t:'e', id:e.id, row:{id:e.id, data:JSON.parse(j), deleted:false}}); SY.known[e.id] = j; }
+    sbQ({t:'e', id:e.id, row:{id:e.id, data:JSON.parse(j), deleted:false}}); SY.known[e.id] = j; slog('Queued '+T[e.type].name+' '+fmtTime(e.start)); }
   /* only entries someone deleted on this phone are deleted on the server */
   const back = [];
-  for(const id in tomb){ if(live.has(id)){ back.push(id); continue; } sbQ({t:'e', id, row:{id, data:null, deleted:true}}); delete SY.known[id]; }
+  for(const id in tomb){ if(live.has(id)){ back.push(id); continue; } const tr = loadTrash().find(x=>x.e.id===id); sbQ({t:'e', id, row:{id, data:tr?tr.e:null, deleted:true}}); delete SY.known[id]; }
   if(back.length) clearTomb(back);
   SY.metaK = SY.metaK || {};
   for(const k of META_KEYS){ const j = JSON.stringify(metaLocal(k)); if(SY.metaK[k]===j) continue;
@@ -1770,13 +1784,14 @@ async function sbFlush(){
   try{ while(SY.outbox.length){ const op = SY.outbox[0];
       const {error} = await sb.from(op.t==='m' ? 'meta' : 'entries').upsert(op.row); if(error) throw error;
       if(op.t==='e' && op.row.deleted) clearTomb([op.id]);
+      if(op.t==='e') slog((op.row.deleted?'Delete sent ':'Sent ')+(op.row.data?T[op.row.data.type].name+' '+fmtTime(op.row.data.start):op.id));
       if(SY.outbox[0]===op) SY.outbox.shift(); sbPersist(); }
     SY.status = 'synced'; SY.lastErr = ''; SY.fails = 0; }
   catch(err){ sbFail(err); }
   finally{ SY.flushing = false; syncUI(); }
 }
 function sbFail(err){
-  const code = String(err && (err.code || err.status) || ''), msg = (err && err.message) || 'error'; SY.lastErr = (code ? code+': ' : '')+msg;
+  const code = String(err && (err.code || err.status) || ''), msg = (err && err.message) || 'error'; SY.lastErr = (code ? code+': ' : '')+msg; slog('Sync error '+SY.lastErr+' \u00b7 '+SY.outbox.length+' waiting');
   if(code==='42501'){ SY.status = 'readonly'; syncUI(); return; }  /* not on the members list */
   /* expired sign-in, dropped connection, iOS waking up: refresh the sign-in and try again soon (2s, 5s, 15s, then every 30s) */
   if(/^(401|403|PGRST30\d)$/.test(code) || /jwt|token/i.test(msg)) { try{ sb.auth.refreshSession(); }catch(e){} }
@@ -1807,6 +1822,10 @@ async function saveNewPassword(){
   if(error){ toast(error.message); return; }
   closeSheet(); toast('Password changed \u2014 sign in with it in the app'); render();
 }
+function showSyncLog(){ let l = []; try{ l = JSON.parse(localStorage.getItem('babylog.synclog')||'[]'); }catch(e){}
+  sheet(`<h3>Sync log</h3><p class="sheet-sub">What this phone did, newest first. Send a screenshot if something goes missing.</p>
+    <div style="font:12.5px/1.5 ui-monospace,Menlo,monospace;color:var(--ink-2);max-height:55vh;overflow:auto">${l.length ? l.map(([t,m])=>`<div><b style="color:var(--ink)">${shortDate(t)} ${fmtTime(t)}</b> ${esc(m)}</div>`).join('') : 'Nothing yet.'}</div>
+    <div class="btnrow"><button class="btn main" onclick="closeSheet()">Close</button></div>`); }
 async function sbSignOut(){ try{ await sb.auth.signOut(); }catch(e){} SY.started = false; location.reload(); }
 function sbCardHTML(){
   if(!sb) return `<b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b>`;
@@ -1817,7 +1836,8 @@ function sbCardHTML(){
     <button class="disclose" onclick="sbForgot()">Forgot password?</button>`;
   return `<b id="sync-status" style="color:var(--ink)">${esc(syncText())}</b><br>Signed in as ${esc(SY.user.email)}. Everything syncs live with the other phone; each phone also keeps its own copy for offline use.
     <div id="sync-err" style="font-size:12px;color:var(--ink-3);margin-top:8px"></div>
-    <div class="btnrow"><button class="btn small" onclick="syncNow()">Sync now</button><button class="btn small" onclick="sbSignOut()">Sign out</button></div>`;
+    <div class="btnrow"><button class="btn small" onclick="syncNow()">Sync now</button><button class="btn small" onclick="sbSignOut()">Sign out</button></div>
+    <button class="disclose" onclick="showSyncLog()">Show sync log</button>`;
 }
 
 /* ───────── boot ───────── */
