@@ -484,7 +484,7 @@ const ES = {
 'Add a past entry':'Añadir registro pasado','Pick a date':'Elegir fecha','10 ml less':'10 ml menos','10 ml more':'10 ml más','Sleep, feeds and diapers over the last 24 hours':'Sueño, tomas y pañales en las últimas 24 horas',
 'Feed saved':'Toma guardada','feeds':'tomas','feed':'toma','diapers':'pañales','diaper':'pañal','day':'día','days':'días','Version':'Versión',
 'English':'English','Español':'Español','Recently deleted':'Borrado recientemente','Restore':'Restaurar','Show sync log':'Ver registro de sincronización','Sync log':'Registro de sincronización','Close':'Cerrar','What this phone did, newest first. Send a screenshot if something goes missing.':'Lo que hizo este móvil, lo más reciente primero. Envía una captura si falta algo.','Nothing yet.':'Nada todavía.',
-'Each moment assumes the one before happens at her usual time for that hour of the day. ⁺ = tomorrow.':'Cada momento supone que el anterior ocurre a su hora habitual para esa hora del día. ⁺ = mañana.',
+'Each feed assumes the one before happens at her usual time for that hour of the day. ⁺ = tomorrow.':'Cada toma supone que la anterior ocurre a su hora habitual para esa hora del día. ⁺ = mañana.',
 'Expected around':'Previsto hacia','Feeds':'Tomas','Changes':'Cambios','Probably asleep':'Probablemente dormida','now':'ahora'
 };
 /* phrases inside longer, generated lines: applied in order */
@@ -985,7 +985,7 @@ function forecastPlan(horizon){
 }
 function forecastChart(){
   const hrs = S.settings.fcSpan || 12, now = Date.now(), H24 = 24*HOUR;
-  const plan = forecastPlan(Math.max(hrs*HOUR, H24)); if(!plan.feed && !plan.diaper && !plan.sleep) return '';
+  const plan = forecastPlan(Math.max(hrs*HOUR, H24)); delete plan.diaper; delete plan.sleep; if(!plan.feed) return '';
   const step = 10*MIN, n = Math.round(hrs*HOUR/step), span = hrs*HOUR;
   const W = 320, H = 160, pl = 4, pr = 34, pt = 22, pb = 20, X = t => pl+(W-pl-pr)*(t-now)/span, Y = v => H-pb-(H-pb-pt)*v;
   const col = {feed:'var(--feed)', diaper:'var(--diaper)', sleep:'var(--sleep)'};
@@ -1016,7 +1016,7 @@ function forecastChart(){
   return `<div class="fc-head"><b>Next ${hrs} hours</b><div class="rib-span">${[6,12].map(v=>`<button class="${hrs===v?'on':''}" onclick="S.settings.fcSpan=${v};save();render()">${v}h</button>`).join('')}</div></div>
     <svg class="chart touch" data-ch="${id}" viewBox="0 0 ${W} ${H}">${g}</svg>
     ${rows.length ? `<div class="legend fc-legend"><span class="fc-sub">Expected around</span>${rows.join('')}</div>` : ''}
-    <p class="pr-foot" style="margin-top:6px">Each moment assumes the one before happens at her usual time for that hour of the day. \u207a = tomorrow.</p>`;
+    <p class="pr-foot" style="margin-top:6px">Each feed assumes the one before happens at her usual time for that hour of the day. \u207a = tomorrow.</p>`;
 }
 function predictCard(){
   const col = {feed:'feed', diaper:'diaper', sleep:'sleep'};
@@ -1357,7 +1357,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-27 a';
+const APP_VERSION = '2026-12-28 a';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
