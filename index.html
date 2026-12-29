@@ -214,6 +214,8 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 svg.chart.touch{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
 .ch-tip{white-space:normal;width:max-content;max-width:260px;text-align:left}
 .ch-tip small{white-space:normal}
+.nextfeed{margin-top:12px;padding-top:10px;border-top:.5px solid var(--hair)}
+.nextfeed .nf-t{font:600 22px/1.15 var(--display);letter-spacing:-.02em;color:var(--feed);margin:6px 0 1px}
 .fc-head{display:flex;justify-content:space-between;align-items:center;margin:20px 0 6px;padding-top:14px;border-top:.5px solid var(--hair)}
 .fc-head b{font:600 15px/1 var(--display)}
 .fc-legend{flex-direction:column;gap:7px;margin-top:10px;font-size:13.5px}
@@ -483,7 +485,7 @@ const ES = {
 'First smile':'Primera sonrisa','Holds head up':'Sostiene la cabeza','Laughs':'Se ríe','Rolls over':'Se da la vuelta','First tooth':'Primer diente','Sits unaided':'Se sienta sola','First solid food':'Primera comida sólida','Crawls':'Gatea','Pulls to stand':'Se pone de pie','Waves':'Dice adiós','First word':'Primera palabra','First steps':'Primeros pasos',
 'Add a past entry':'Añadir registro pasado','Pick a date':'Elegir fecha','10 ml less':'10 ml menos','10 ml more':'10 ml más','Sleep, feeds and diapers over the last 24 hours':'Sueño, tomas y pañales en las últimas 24 horas',
 'Feed saved':'Toma guardada','feeds':'tomas','feed':'toma','diapers':'pañales','diaper':'pañal','day':'día','days':'días','Version':'Versión',
-'English':'English','Español':'Español','Recently deleted':'Borrado recientemente','Restore':'Restaurar','Show sync log':'Ver registro de sincronización','Sync log':'Registro de sincronización','Close':'Cerrar','What this phone did, newest first. Send a screenshot if something goes missing.':'Lo que hizo este móvil, lo más reciente primero. Envía una captura si falta algo.','Nothing yet.':'Nada todavía.',
+'English':'English','Español':'Español','Next feed':'Próxima toma','Due now':'Ya toca','in':'en','Recently deleted':'Borrado recientemente','Restore':'Restaurar','Show sync log':'Ver registro de sincronización','Sync log':'Registro de sincronización','Close':'Cerrar','What this phone did, newest first. Send a screenshot if something goes missing.':'Lo que hizo este móvil, lo más reciente primero. Envía una captura si falta algo.','Nothing yet.':'Nada todavía.',
 'Each feed assumes the one before happens at her usual time for that hour of the day. ⁺ = tomorrow.':'Cada toma supone que la anterior ocurre a su hora habitual para esa hora del día. ⁺ = mañana.',
 'Expected around':'Previsto hacia','Feeds':'Tomas','Changes':'Cambios','Probably asleep':'Probablemente dormida','now':'ahora'
 };
@@ -525,7 +527,7 @@ const ES_RX = [
   [/^Offline — (\d+) changes? waiting$/, 'Sin conexión: $1 cambios pendientes'], [/^Syncing (\d+) changes?…$/, 'Sincronizando $1 cambios…'], [/^Last error: /, 'Último error: '],
   [/(\d+) wet · (\d+) dirty/, '$1 pis · $2 caca'], [/(\d+)W (\d+)D$/, '$1 pis $2 caca'],
   [/^(\d+(?:\.\d)?) wet$/, '$1 pis'], [/^(\d+(?:\.\d)?) dirty$/, '$1 caca'], [/^Diapers a day$/, 'Pañales al día'], [/^Feeds a day$/, 'Tomas al día'], [/^Sleep a day$/, 'Sueño al día'],
-  [/^(\d+) days$/, '$1 días'], [/^deleted (\d\d:\d\d)/, 'borrado $1'], [/^Restored · /, 'Restaurado · '], [/^Next (\d+) hours$/, 'Próximas $1 horas'], [/^Sleepy (\d+)%$/, 'Sueño $1%'],
+  [/^(\d+) days$/, '$1 días'], [/^in (\d+h )?\d+m$|^in <1m$/, m=>'en '+m.slice(3)], [/^usual time was /, 'su hora habitual era '], [/^deleted (\d\d:\d\d)/, 'borrado $1'], [/^Restored · /, 'Restaurado · '], [/^Next (\d+) hours$/, 'Próximas $1 horas'], [/^Sleepy (\d+)%$/, 'Sueño $1%'],
   [/^(Hungry|Diaper change|Sleepy|Waking up)(?=:| \d)/, k=>({Hungry:'Hambre','Diaper change':'Cambio de pañal',Sleepy:'Sueño','Waking up':'Despertar'}[k])], [/^Left$/, 'Izquierdo'], [/^Right$/, 'Derecho'],
 ];
 function trS(s){
@@ -690,6 +692,7 @@ function live(){
   document.querySelectorAll('[data-since]').forEach(el=>el.innerHTML = durHTML(now-(+el.dataset.since)));
   document.querySelectorAll('.ring .num[data-since]').forEach(el=>{ el.style.fontSize = (now-(+el.dataset.since)) >= 10*HOUR ? '40px' : ''; });
   document.querySelectorAll('[data-ago]').forEach(el=>el.textContent = ago(+el.dataset.ago));
+  document.querySelectorAll('[data-until]').forEach(el=>el.textContent = fmtDur(Math.max(0,(+el.dataset.until)-now)));
   document.querySelectorAll('[data-ago-short]').forEach(el=>el.textContent = fmtDur(now-(+el.dataset.agoShort)));
   document.querySelectorAll('[data-clock]').forEach(el=>el.textContent = clockStr(+el.dataset.clock + (el.dataset.from ? now-(+el.dataset.from) : 0)));
   document.querySelectorAll('[data-ring]').forEach(el=>{ const p = Math.min(1,(now-(+el.dataset.ring))/(+el.dataset.gap)); el.style.strokeDashoffset = (1-p)*(+el.dataset.len); });
@@ -803,6 +806,13 @@ function vToday(){
   h += `<p class="note-line">${LINES[Math.floor(Date.now()/DAY) % LINES.length]}</p>`;
   return h;
 }
+/* expected next feed, from the same rhythm as the forecast */
+function nextFeedHTML(lf){
+  const fs = S.entries.filter(e=>isFeed(e) && e.start>Date.now()-4*DAY).map(e=>e.start), fg = gaps(fs, 40*MIN, 8*HOUR);
+  const d = eta(fg, lf.start, BASE.feed); if(d===null) return '';
+  const t = lf.start + d, left = t - Date.now();
+  return `<div class="nextfeed"><div class="eyebrow">Next feed</div><div class="nf-t">${left <= 0 ? 'Due now' : '~'+fmtTime(t)}</div><div class="detail">${left <= 0 ? 'usual time was '+fmtTime(t) : 'in <span data-until="'+t+'"></span>'}</div></div>`;
+}
 function hero(skipSleep){
   const b = S.active.breast;
   if(b){
@@ -850,7 +860,7 @@ function hero(skipSleep){
       ${gap?`<circle class="arc" cx="64" cy="64" r="${R}" fill="none" stroke="url(#rg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${L}" style="stroke-dashoffset:${L}" data-ring="${lf.start}" data-gap="${gap}" data-len="${L}"/>`:''}
     </svg><div class="core"><div class="num" data-since="${lf.start}"></div><div class="cap">since last feed</div></div></div>
     <div class="hero-info"><div class="eyebrow">Last feed · ${fmtTime(lf.start)}</div>
-      <div class="what">${esc(d.title)}</div><div class="detail">${esc(d.sub)||'&nbsp;'}</div></div></div>
+      <div class="what">${esc(d.title)}</div><div class="detail">${esc(d.sub)||'&nbsp;'}</div>${nextFeedHTML(lf)}</div></div>
     <div class="foot">${gap ? (near ? 'Around her usual feeding time' : `Feeding roughly every ${fmtDur(gap)} over the last day`) : 'Her rhythm will show here after a few feeds'}</div></section>`;
 }
 let RIB = null, ribActive = false;
@@ -1357,7 +1367,7 @@ function vSettings(){
   <div style="text-align:center;margin-top:22px"><button class="btn small glass" onclick="forceUpdate()">Check for app update</button><p class="help" style="text-align:center">Version ${APP_VERSION}</p></div>
   <div style="text-align:center;margin-top:18px"><button class="btn warn" onclick="wipe(this)">Delete all data</button></div>`;
 }
-const APP_VERSION = '2026-12-28 a';
+const APP_VERSION = '2026-12-29 a';
 async function forceUpdate(){
   toast('Updating\u2026');
   try{ if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } }catch(e){}
